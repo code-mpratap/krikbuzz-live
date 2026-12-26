@@ -33,3 +33,21 @@ export const NAWABS: Team = {
   name: 'Lucknow Nawabs', short: 'LUC',
   players: ['Ayaan Rizvi', 'Shivam Tiwari', 'Raghav Mishra', 'Danish Kazmi', 'Utkarsh Dubey', 'Prateek Awasthi', 'Zeeshan Abbas', 'Anurag Pandey', 'Kamran Naqvi', 'Saurabh Yadav', 'Himanshu Pal'],
 };
+
+/** Two extra batters and two extra bowlers per side, so an admin has a playing XI to choose. */
+const RESERVES: Record<string, [string, string, string, string]> = {
+  MUM: ['Advait Kulkarni', 'Neel Chitre', 'Pranit More', 'Sahil Thakur'],
+  CHE: ['Ganesh Murugan', 'Ajay Sundar', 'Kavin Prakash', 'Elango Raman'],
+  DEL: ['Tushar Malik', 'Ansh Kapoor', 'Ritik Dahiya', 'Sameer Khan'],
+  KOL: ['Sayan Roy', 'Ishan Bose', 'Kaushik Dey', 'Nabin Sarkar'],
+  BLR: ['Darshan Urs', 'Akash Nayak', 'Kiran Poojary', 'Mohan Gatti'],
+  HYD: ['Abhinav Rao', 'Imad Khan', 'Praveen Nalla', 'Yusuf Ali'],
+  JAI: ['Karan Chauhan', 'Vikram Sisodia', 'Ramesh Dhakad', 'Irfan Qureshi'],
+  LUC: ['Alok Shukla', 'Hamza Siddiqui', 'Vipin Rawat', 'Nadeem Ansari'],
+};
+export interface Squad extends Team { squad: string[] }
+/** Each squad is listed in batting order. `players` is the usual XI. */
+export const SQUADS: Squad[] = [METEORS, COMETS, RHINOS, TIDES, CHARGERS, FALCONS, FORTS, NAWABS].map((t) => {
+  const [a, b, c, d] = RESERVES[t.short];
+  return { ...t, squad: [...t.players.slice(0, 5), a, b, ...t.players.slice(5), c, d] };
+});
