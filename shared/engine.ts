@@ -25,6 +25,23 @@ export const SHOTS: Record<string, string[]> = {
 };
 export const ZONES = ['cover', 'point', 'third man', 'mid-off', 'mid-on', 'midwicket', 'square leg', 'fine leg', 'long-on', 'long-off'];
 
+/** Where each shot can go. Anything not listed can go anywhere. */
+const SHOT_ZONES: Record<string, string[]> = {
+  'nudged off the pads': ['midwicket', 'square leg', 'fine leg'],
+  'driven to the sweeper': ['cover', 'point'],
+  'clipped away for a couple': ['midwicket', 'square leg'],
+  'cover drive': ['cover'],
+  'pull shot': ['midwicket', 'square leg'],
+  'late cut': ['third man'],
+  'straight drive': ['mid-off', 'mid-on'],
+  'lofted drive': ['long-off', 'long-on'],
+  'slog sweep': ['midwicket', 'square leg'],
+  'hook shot': ['square leg', 'fine leg'],
+  'mistimed loft': ['mid-off', 'mid-on', 'long-off', 'long-on'],
+  'edged behind': ['third man'],
+  'off the pads': ['square leg', 'fine leg'],
+};
+
 const pick = <T,>(rng: Rng, xs: T[]): T => xs[Math.min(xs.length - 1, Math.floor(rng() * xs.length))];
 
 export const situationOf = (b: Pick<Ball, 'wicket' | 'extraType' | 'batRuns'>): string =>
@@ -42,7 +59,8 @@ export function randomOutcome(rng: Rng): Outcome {
   let roll = rng() * table.reduce((t, [w]) => t + w, 0);
   const [, o] = table.find(([w]) => (roll -= w) < 0) ?? table[0];
   const { key, ...rest } = o;
-  const base: Outcome = { batRuns: 0, extraType: null, extras: 0, wicket: null, shot: pick(rng, SHOTS[key]), zone: pick(rng, ZONES), ...rest };
+  const shot = pick(rng, SHOTS[key]);
+  const base: Outcome = { batRuns: 0, extraType: null, extras: 0, wicket: null, shot, zone: pick(rng, SHOT_ZONES[shot] ?? ZONES), ...rest };
   // A no-ball can still be hit.
   if (base.extraType === 'noball') base.batRuns = pick(rng, [0, 0, 1, 2, 4, 6]);
   return base;
