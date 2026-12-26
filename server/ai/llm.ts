@@ -13,6 +13,16 @@ const providers: Provider[] = [
 
 export const llmReady = () => providers.length > 0;
 
+/** Background jobs get a small daily allowance, so the quota is still there when a fan chats or asks something. */
+const spent = new Map<string, number[]>();
+export function withinBudget(job: string, perDay: number, now = Date.now()): boolean {
+  const recent = (spent.get(job) ?? []).filter((t) => t > now - 86_400_000);
+  const ok = recent.length < perDay;
+  if (ok) recent.push(now);
+  spent.set(job, recent);
+  return ok;
+}
+
 /** Asks for a JSON object. Throws when every provider fails; every caller has a non-AI fallback. */
 export async function askJson(opts: { system: string; user: string; tier: 'fast' | 'smart'; timeoutMs: number; maxTokens?: number }): Promise<any> {
   let last = new Error('no LLM provider configured');

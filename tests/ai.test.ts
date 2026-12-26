@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerFrom, findPlayer, keywordPlan } from '../server/ai/ask.ts';
 import { commentaryFor, fill, validLine } from '../server/ai/commentary.ts';
 import { locallyBlocked } from '../server/ai/moderation.ts';
+import { withinBudget } from '../server/ai/llm.ts';
 import { inningsFacts, isGrounded } from '../server/ai/summary.ts';
 import { buildScorecard } from '../shared/cricket.ts';
 import { initialState, seededRng, step } from '../shared/engine.ts';
@@ -57,6 +58,11 @@ describe('moderation, local list', () => {
   it('allows normal cricket talk', () => {
     for (const t of ['What a shot!', 'kya bakwaas over tha', 'killer yorker', 'I hate losing wickets', 'a b c d', 'Class innings, pass the ball', 'M U M B A I']) expect(locallyBlocked(t), t).toBe(false);
   });
+});
+
+it('background AI jobs stop at their daily allowance', () => {
+  expect([1, 2, 3].map(() => withinBudget('test', 2, 1000))).toEqual([true, true, false]);
+  expect(withinBudget('test', 2, 1000 + 86_400_001)).toBe(true);
 });
 
 it('summary text with a number outside the facts is rejected', () => {

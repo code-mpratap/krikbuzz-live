@@ -21,6 +21,9 @@ const rooms = new Map<string, Set<Fan>>();
 /** Recent balls in memory, gap-free, so a crowd reconnecting together does not hit the database. */
 const recent = new Map<string, Ball[]>();
 
+/** Fans connected to this instance. */
+export const hasFans = (matchId: string) => (rooms.get(matchId)?.size ?? 0) > 0;
+
 const send = (f: Fan, data: string) => {
   if (f.ws.readyState !== WebSocket.OPEN) return;
   // A fan too slow to keep up is dropped; they reconnect with their last seq and lose nothing.

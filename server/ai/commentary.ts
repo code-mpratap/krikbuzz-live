@@ -2,7 +2,7 @@ import { SHOTS, situationOf } from '../../shared/engine.ts';
 import type { Ball } from '../../shared/types.ts';
 import { publish } from '../bus.ts';
 import { rows, run } from '../db.ts';
-import { askJson, llmReady } from './llm.ts';
+import { askJson, llmReady, withinBudget } from './llm.ts';
 
 /**
  * A ball every 2.5 s is about 34,500 a day, far past any small LLM quota. So the model writes reusable lines per
@@ -91,6 +91,7 @@ export async function buildLibrary() {
   for (let attempt = 0; attempt < 30; attempt++) {
     const missing = allKeys.filter((k) => (library.get(k)?.length ?? 0) < 3).slice(0, 5);
     if (!missing.length) return console.log(`commentary: AI library ready (${allKeys.length} situations)`);
+    if (!withinBudget('commentary', 25)) return console.warn('commentary: daily AI allowance used, the rest stays on templates');
     let wait = 8_000;
     try {
       const out = await askJson({ system: SYSTEM, user: JSON.stringify(missing), tier: 'smart', timeoutMs: 40_000, maxTokens: 4000 });
