@@ -24,6 +24,10 @@ The server works out the facts, and the model rewrites them. Every number in the
 
 A local word list (English, Hindi, common disguises) blocks obvious abuse at once. The model judges the rest. If the model is unavailable, the word list alone decides.
 
+## Staying inside the quota
+
+Commentary lines are written once and stored. Moderation and question routing are cached. Innings summaries use the model only while someone is watching, at most 20 times a day, and commentary at most 25, counted per instance since its last start. The rest of the quota is left for fans.
+
 ## When the AI is down
 
 Providers are tried in order with timeouts, and one that answers 429 is rested. Every feature has a non-AI fallback, and nothing in the live feed waits for a model.
