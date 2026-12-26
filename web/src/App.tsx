@@ -27,7 +27,7 @@ export function App() {
   return (
     <>
       <header className="top">
-        <a className="brand" href="/">Krikbuzz <b>Live</b></a>
+        <a className="brand" href="/">Krikbuzz Live</a>
         {session
           ? <div className="who"><span>{session.user.name}{session.user.role === 'admin' && ' (admin)'}</span><button className="link" onClick={() => signedIn(null)}>Log out</button></div>
           : <button className="button small" onClick={() => setAuth('login')}>Log in</button>}

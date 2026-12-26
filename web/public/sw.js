@@ -1,5 +1,5 @@
 // Network first, saved copy when offline: the app shell and the last scorecard seen keep working without a connection.
-const CACHE = 'krikbuzz-v1';
+const CACHE = 'krikbuzz-v2';
 const keep = (url) => url.origin === location.origin && (!url.pathname.startsWith('/api/') || /^\/api\/matches(\/[^/]+)?$/.test(url.pathname));
 
 self.addEventListener('install', (e) => e.waitUntil(self.skipWaiting()));
