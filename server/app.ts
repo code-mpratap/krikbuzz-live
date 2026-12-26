@@ -1,0 +1,112 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { BUCKETS } from '../shared/types.ts';
+import { askMatch } from './ai/ask.ts';
+import { latestSummaries } from './ai/summary.ts';
+import { login, requireAdmin, requireAuth, signup } from './auth.ts';
+import { postChat, recentChat } from './chat.ts';
+import { HttpError } from './errors.ts';
+import { ballsSince, getMatchRow, listMatches, simulate, toView } from './matches.ts';
+import { leaderboard, myPredictions, predict } from './predictions.ts';
+import { rateLimit } from './ratelimit.ts';
+
+const parse = <T>(schema: z.ZodType<T>, input: unknown): T => {
+  const r = schema.safeParse(input ?? {});
+  if (r.success) return r.data;
+  const issue = r.error.issues[0];
+  throw new HttpError(400, 'INVALID_INPUT', `${issue.path.join('.') || 'body'}: ${issue.message}`);
+};
+const email = z.string().trim().toLowerCase().max(190).pipe(z.email('Enter a valid email address.'));
+const Signup = z.object({ email, password: z.string().min(8, 'Use at least 8 characters.').max(200), name: z.string().trim().min(1, 'Enter your name.').max(60) });
+const Login = z.object({ email, password: z.string().min(1, 'Enter your password.').max(200) });
+const Prediction = z.object({ innings: z.number().int().min(1).max(2), over: z.number().int().min(1).max(50), bucket: z.enum(BUCKETS as ['0-5', '6-10', '11+']) });
+const Chat = z.object({ text: z.string().trim().min(1, 'Write a message.').max(280, 'Keep it under 280 characters.') });
+const Ask = z.object({ question: z.string().trim().min(1, 'Ask a question.').max(300, 'Keep it under 300 characters.') });
+const Since = z.coerce.number().int().min(0).max(4_000_000_000).default(0);
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'self'; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'",
+    });
+    next();
+  });
+  app.use(express.json({ limit: '10kb' }));
+
+  const api = express.Router();
+  const id = (req: Request) => String(req.params.id);
+
+  api.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
+  api.post('/auth/signup', async (req, res) => {
+    const b = parse(Signup, req.body);
+    res.status(201).json(await signup(b.email, b.password, b.name));
+  });
+  api.post('/auth/login', async (req, res) => {
+    const b = parse(Login, req.body);
+    res.json(await login(b.email, b.password, req.ip ?? ''));
+  });
+  api.get('/auth/me', requireAuth, (req, res) => { res.json({ user: req.user }); });
+
+  api.get('/matches', async (_req, res) => { res.json({ matches: await listMatches() }); });
+  api.get('/matches/:id', async (req, res) => {
+    res.json({ match: toView(await getMatchRow(id(req))), summaries: await latestSummaries(id(req)) });
+  });
+  api.get('/matches/:id/balls', async (req, res) => {
+    await getMatchRow(id(req));
+    res.json({ balls: await ballsSince(id(req), parse(Since, req.query.since === undefined ? 0 : req.query.since)) });
+  });
+  api.post('/matches/:id/simulate', requireAuth, requireAdmin, async (req, res) => { res.json(await simulate(id(req))); });
+
+  api.post('/matches/:id/predictions', requireAuth, async (req, res) => {
+    const b = parse(Prediction, req.body);
+    res.status(201).json({ prediction: await predict(id(req), req.user!.id, b.innings, b.over, b.bucket) });
+  });
+  api.get('/matches/:id/predictions/me', requireAuth, async (req, res) => { res.json({ predictions: await myPredictions(id(req), req.user!.id) }); });
+  api.get('/matches/:id/leaderboard', async (req, res) => {
+    await getMatchRow(id(req));
+    res.json({ leaderboard: await leaderboard(id(req)) });
+  });
+
+  api.get('/matches/:id/chat', async (req, res) => {
+    await getMatchRow(id(req));
+    res.json({ messages: await recentChat(id(req)) });
+  });
+  api.post('/matches/:id/chat', requireAuth, async (req, res) => {
+    const b = parse(Chat, req.body);
+    await getMatchRow(id(req));
+    res.status(201).json({ message: await postChat(id(req), req.user!, b.text) });
+  });
+  api.post('/matches/:id/ask', requireAuth, async (req, res) => {
+    const b = parse(Ask, req.body);
+    if (await rateLimit(`ask:${req.user!.id}`, 15, 60_000)) throw new HttpError(429, 'RATE_LIMITED', 'That is a lot of questions. Try again in a minute.');
+    res.json(await askMatch(id(req), b.question));
+  });
+  api.use(() => { throw new HttpError(404, 'NOT_FOUND', 'No such API route.'); });
+  app.use('/api', api);
+
+  const web = path.resolve('dist/web');
+  if (existsSync(web)) {
+    app.use('/assets', express.static(path.join(web, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use(express.static(web, { setHeaders: (res) => { res.set('Cache-Control', 'no-cache'); } }));
+    app.get('/{*path}', (_req, res) => { res.sendFile(path.join(web, 'index.html')); });
+  }
+
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof HttpError) {
+      if (err.extra.retryAfter) res.set('Retry-After', String(err.extra.retryAfter));
+      res.status(err.status).json({ error: err.message, code: err.code, ...err.extra });
+    } else if (err?.status >= 400 && err.status < 500) {
+      res.status(err.status).json({ error: 'The request could not be read.', code: 'BAD_REQUEST' });
+    } else {
+      console.error(err);
+      res.status(500).json({ error: 'Something went wrong on our side. Try again.', code: 'INTERNAL' });
+    }
+  });
+  return app;
+}
