@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BUCKETS, type Bucket, type OverSlot } from '../../shared/types.ts';
 import { api, type Session } from './api.ts';
 import type { MatchData } from './useMatch.ts';
@@ -21,6 +21,10 @@ export function Predict({ data, id, session, needLogin }: Props & { data: MatchD
   }, [id, session, lastOver]);
   useEffect(() => setError(''), [slot?.over, slot?.innings]);
 
+  const last = data.balls.at(-1);
+  const running = last && mine.find((p) => p.points === null && same(p, last));
+  const soFar = last ? data.balls.filter((b) => same(b, last)).reduce((t, b) => t + b.runs, 0) : 0;
+  const latest = mine.find((p) => p.points !== null);
   const choice = slot && mine.find((p) => same(p, slot));
   const pick = async (bucket: Bucket) => {
     if (!session) return needLogin();
@@ -46,6 +50,8 @@ export function Predict({ data, id, session, needLogin }: Props & { data: MatchD
           <p className="muted" role="status">{choice ? `You said ${choice.bucket}. Good luck.` : '10 points for the right range, 3 for the one next to it.'}</p>
         </>
       ) : <p className="muted">Predictions are closed for this match.</p>}
+      {running && <p className="running">Over {last!.over} is on. You said <b>{running.bucket}</b>, <b>{soFar}</b> so far.</p>}
+      {latest && lastOver && same(latest, lastOver) && <p key={latest.id} className={`won p${latest.points}`} role="status"><strong>+{latest.points}</strong> {latest.points === 10 ? 'Spot on!' : latest.points === 3 ? 'So close.' : 'Not this time.'} Over {latest.over} went for {latest.actualRuns}.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {mine.some((p) => p.points !== null) && (
         <ul className="results" aria-label="Your recent predictions">
@@ -64,6 +70,8 @@ export function Predict({ data, id, session, needLogin }: Props & { data: MatchD
   );
 }
 
+const CHEERS = ['Chhakka! 🔥', 'Howzat?!', 'Shabash 👏', 'Arre yaar 😭'];
+
 export function Chat({ data, id, session, needLogin }: Props & { data: MatchData }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -72,14 +80,13 @@ export function Chat({ data, id, session, needLogin }: Props & { data: MatchData
   const pinned = useRef(true);
   useEffect(() => { if (pinned.current && list.current) list.current.scrollTop = list.current.scrollHeight; }, [data.chat]);
 
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
+  const send = async (message: string) => {
     if (!session) return needLogin();
-    if (!text.trim()) return;
+    if (!message.trim()) return;
     setBusy(true);
     setError('');
     pinned.current = true;
-    try { await api(`/matches/${id}/chat`, { body: { text } }); setText(''); } catch (err) { setError((err as Error).message); }
+    try { await api(`/matches/${id}/chat`, { body: { text: message } }); if (message === text) setText(''); } catch (err) { setError((err as Error).message); }
     setBusy(false);
   };
   return (
@@ -89,7 +96,8 @@ export function Chat({ data, id, session, needLogin }: Props & { data: MatchData
         {data.chat.length ? data.chat.map((c) => <p key={c.id} className={c.userId === session?.user.id ? 'me' : ''}><b>{c.name}</b> {c.text}</p>) : <p className="muted">No messages yet. Say hello.</p>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <form className="entry" onSubmit={send}>
+      <div className="cheers" role="group" aria-label="Quick cheers">{CHEERS.map((c) => <button key={c} disabled={busy} onClick={() => send(c)}>{c}</button>)}</div>
+      <form className="entry" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <input aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} maxLength={280} placeholder="Message other fans" autoComplete="off" />
         <button className="button" disabled={busy}>Send</button>
       </form>
