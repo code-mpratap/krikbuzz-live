@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scoreboard, ball-by-ball AI commentary, over predictions, fan chat and "Ask the match".
 
-A simulated match (`demo`) is always on, with a new ball every 2.5 seconds. Teams and players are fictional.
+Three simulated matches, including `demo`, are always on, with a new ball every 2.5 seconds. Teams and players are fictional.
 
 **Live link:** _to be added after deployment_
 

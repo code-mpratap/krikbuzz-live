@@ -1,7 +1,7 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { battingIndex, nextOverSlot, oversText, runRate } from '../shared/cricket.ts';
 import { initialState, step } from '../shared/engine.ts';
-import { COMETS, METEORS, RHINOS, TIDES } from '../shared/teams.ts';
+import { CHARGERS, COMETS, FALCONS, FORTS, METEORS, NAWABS, RHINOS, TIDES } from '../shared/teams.ts';
 import type { Ball, MatchState, MatchView, Team } from '../shared/types.ts';
 import { publish } from './bus.ts';
 import { config } from './config.ts';
@@ -19,6 +19,8 @@ export async function seedMatches() {
     run('INSERT IGNORE INTO matches (id, title, venue, teams, state, running) VALUES (?, ?, ?, ?, ?, ?)',
       [id, title, venue, JSON.stringify(teams), JSON.stringify(initialState(teams, { oversLimit: 20, loop })), running]);
   await seed('demo', 'Mumbai Meteors vs Chennai Comets', 'Marine Drive Oval', [METEORS, COMETS], true, true);
+  await seed('bengaluru-hyderabad', 'Bengaluru Chargers vs Hyderabad Falcons', 'Cubbon Park Stadium', [CHARGERS, FALCONS], true, true);
+  await seed('jaipur-lucknow', 'Jaipur Forts vs Lucknow Nawabs', 'Amber Road Ground', [FORTS, NAWABS], true, true);
   await seed('delhi-kolkata', 'Delhi Rhinos vs Kolkata Tides', 'Yamuna Bank Stadium', [RHINOS, TIDES], false, false);
   await run("UPDATE matches SET running = 1 WHERE id = 'demo'");
 }
@@ -38,7 +40,7 @@ export function toView(m: MatchRow): MatchView {
   };
 }
 
-export const listMatches = async () => (await rows<MatchRow>('SELECT * FROM matches ORDER BY running DESC, id')).map(toView);
+export const listMatches = async () => (await rows<MatchRow>("SELECT * FROM matches ORDER BY id = 'demo' DESC, running DESC, id")).map(toView);
 export async function getMatchRow(id: string): Promise<MatchRow> {
   const [m] = await rows<MatchRow>('SELECT * FROM matches WHERE id = ?', [id]);
   if (!m) throw new HttpError(404, 'NO_SUCH_MATCH', 'There is no match with this id.');
