@@ -1,0 +1,121 @@
+import type { Server } from 'node:http';
+import { WebSocket, WebSocketServer } from 'ws';
+import type { Ball } from '../shared/types.ts';
+import { subscribe } from './bus.ts';
+import { ballsSince, getMatchRow, toView } from './matches.ts';
+
+const PAGE = 500;
+const RECENT = 600;
+const MAX_BUFFERED = 1_000_000;
+
+interface Fan {
+  ws: WebSocket; matchId: string; alive: boolean;
+  /** Highest seq sent to this fan. null: they asked for live balls only and none has gone out yet. */
+  last: number | null;
+  replaying: boolean;
+  /** Highest seq announced while a replay was running. */
+  seen: number;
+}
+
+const rooms = new Map<string, Set<Fan>>();
+/** Recent balls in memory, gap-free, so a crowd reconnecting together does not hit the database. */
+const recent = new Map<string, Ball[]>();
+
+const send = (f: Fan, data: string) => {
+  if (f.ws.readyState !== WebSocket.OPEN) return;
+  // A fan too slow to keep up is dropped; they reconnect with their last seq and lose nothing.
+  if (f.ws.bufferedAmount > MAX_BUFFERED) f.ws.terminate();
+  else f.ws.send(data);
+};
+
+async function missedBalls(matchId: string, since: number): Promise<Ball[]> {
+  const mem = recent.get(matchId);
+  if (mem?.length && since >= mem[0].seq - 1) return mem.filter((b) => b.seq > since).slice(0, PAGE);
+  return ballsSince(matchId, since, PAGE);
+}
+
+/** Sends everything after f.last, in order, then hands over to live. Also repairs any gap in the live stream. */
+async function replay(f: Fan) {
+  f.replaying = true;
+  try {
+    while (f.ws.readyState === WebSocket.OPEN) {
+      const balls = await missedBalls(f.matchId, f.last!);
+      for (const b of balls) { send(f, JSON.stringify(b)); f.last = b.seq; }
+      // No await between this check and replaying = false, so no ball can slip in between.
+      if (balls.length < PAGE && f.seen <= f.last!) break;
+      if (!balls.length) await new Promise((r) => setTimeout(r, 50));
+    }
+    f.replaying = false;
+    send(f, JSON.stringify({ type: 'snapshot', match: toView(await getMatchRow(f.matchId)) }));
+  } catch (e) {
+    console.error('replay:', (e as Error).message);
+    f.ws.close(1011, 'replay failed');
+  }
+}
+
+function onBall(ball: Ball, json: string) {
+  const mem = recent.get(ball.matchId) ?? [];
+  if (mem.length && ball.seq !== mem[mem.length - 1].seq + 1) mem.length = 0;
+  const { match: _live, ...stored } = ball as Ball & { match?: unknown };
+  mem.push(stored);
+  if (mem.length > RECENT) mem.shift();
+  recent.set(ball.matchId, mem);
+
+  for (const f of rooms.get(ball.matchId) ?? []) {
+    f.seen = Math.max(f.seen, ball.seq);
+    if (f.replaying) continue;
+    if (f.last === null || ball.seq === f.last + 1) { f.last = ball.seq; send(f, json); }
+    else if (ball.seq > f.last) void replay(f);
+  }
+}
+
+export function startHub(server: Server) {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
+
+  server.on('upgrade', async (req, socket, head) => {
+    socket.on('error', () => {});
+    const reject = (line: string) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\n\r\n`);
+    try {
+      const url = new URL(req.url ?? '', 'http://x');
+      if (url.pathname !== '/ws') return reject('404 Not Found');
+      const rawSince = url.searchParams.get('since');
+      if (rawSince && !/^\d{1,9}$/.test(rawSince)) return reject('400 Bad Request');
+      const m = await getMatchRow(url.searchParams.get('matchId') ?? '');
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        const last = rawSince ? Math.min(Number(rawSince), m.last_seq) : null;
+        const fan: Fan = { ws, matchId: m.id, alive: true, last, replaying: false, seen: 0 };
+        const room = rooms.get(m.id) ?? new Set<Fan>();
+        rooms.set(m.id, room.add(fan));
+        ws.on('pong', () => { fan.alive = true; });
+        ws.on('error', () => {});
+        ws.on('close', () => room.delete(fan));
+        if (last === null) send(fan, JSON.stringify({ type: 'snapshot', match: toView(m) }));
+        else void replay(fan);
+      });
+    } catch (e) {
+      reject((e as { status?: number }).status === 404 ? '404 Not Found' : '500 Internal Server Error');
+    }
+  });
+
+  subscribe(({ matchId, msg }) => {
+    const json = JSON.stringify(msg);
+    if (msg.type === 'ball') return onBall(msg as unknown as Ball, json);
+    if (msg.type === 'commentary') {
+      const b = recent.get(matchId)?.find((x) => x.seq === msg.seq);
+      if (b) b.commentary = msg.text as string;
+    }
+    for (const f of rooms.get(matchId) ?? []) send(f, json);
+  });
+
+  const heartbeat = setInterval(() => {
+    for (const room of rooms.values()) for (const f of room) {
+      if (!f.alive) { f.ws.terminate(); continue; }
+      f.alive = false;
+      f.ws.ping();
+    }
+  }, 25_000);
+  return () => {
+    clearInterval(heartbeat);
+    for (const room of rooms.values()) for (const f of room) f.ws.close(1001, 'server restarting');
+  };
+}
