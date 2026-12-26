@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { battingIndex, nextOverSlot, oversText, runRate } from '../shared/cricket.ts';
 import { initialState, step } from '../shared/engine.ts';
@@ -29,7 +30,7 @@ export function toView(m: MatchRow): MatchView {
   const s = m.state;
   const bi = battingIndex(s);
   return {
-    id: m.id, title: m.title, venue: m.venue, teams: m.teams, oversLimit: s.oversLimit,
+    id: m.id, title: m.title, venue: m.venue, teams: m.teams, oversLimit: s.oversLimit, running: !!m.running,
     status: s.status === 'finished' ? 'completed' : m.last_seq === 0 && !m.running ? 'upcoming' : s.status,
     round: s.round, innings: s.innings, lastSeq: m.last_seq, roundStartSeq: m.round_start_seq,
     battingTeam: m.teams[bi].name, bowlingTeam: m.teams[1 - bi].name,
@@ -152,7 +153,38 @@ export async function simulate(matchId: string) {
   await getMatchRow(matchId);
   const r = await run('UPDATE matches SET running = 1 WHERE id = ? AND running = 0', [matchId]);
   runMatch(matchId);
-  return { started: r.affectedRows > 0, match: toView(await getMatchRow(matchId)) };
+  return { started: r.affectedRows > 0, match: await announce(matchId) };
+}
+
+/** Tells everyone watching about a change that is not a ball. */
+async function announce(matchId: string) {
+  const match = toView(await getMatchRow(matchId));
+  publish(matchId, { type: 'snapshot', match });
+  return match;
+}
+
+/** Admin: pause play. Starting the match again continues from the same ball. */
+export async function pause(matchId: string) {
+  if (matchId === 'demo') throw new HttpError(409, 'ALWAYS_LIVE', 'The demo match is always live and cannot be paused.');
+  await getMatchRow(matchId);
+  await run('UPDATE matches SET running = 0 WHERE id = ?', [matchId]);
+  return { match: await announce(matchId) };
+}
+
+const MAX_RUNNING = 12;
+
+/** Admin: create a match from two elevens. The first team bats first. */
+export async function createMatch(input: { teams: Team[]; venue: string; oversLimit: number; start: boolean }) {
+  const { teams, venue, oversLimit, start } = input;
+  if (start) {
+    const [{ n }] = await rows('SELECT COUNT(*) AS n FROM matches WHERE running = 1');
+    if (n >= MAX_RUNNING) throw new HttpError(409, 'TOO_MANY_LIVE', `${MAX_RUNNING} matches are already live. Pause one first, or create this one without starting it.`);
+  }
+  const id = `${teams.map((t) => t.short.toLowerCase()).join('-')}-${randomBytes(3).toString('hex')}`;
+  await run('INSERT INTO matches (id, title, venue, teams, state, running) VALUES (?, ?, ?, ?, ?, ?)',
+    [id, `${teams[0].name} vs ${teams[1].name}`, venue, JSON.stringify(teams), JSON.stringify(initialState(teams, { oversLimit, loop: false })), start]);
+  if (start) runMatch(id);
+  return toView(await getMatchRow(id));
 }
 
 /** The demo never stops, so finished rounds are removed: balls after a few hours, predictions after a day. */

@@ -8,7 +8,7 @@ import { latestSummaries } from './ai/summary.ts';
 import { login, requireAdmin, requireAuth, signup } from './auth.ts';
 import { postChat, recentChat } from './chat.ts';
 import { HttpError } from './errors.ts';
-import { ballsSince, getMatchRow, listMatches, simulate, toView } from './matches.ts';
+import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toView } from './matches.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
 import { rateLimit } from './ratelimit.ts';
 
@@ -24,6 +24,21 @@ const Login = z.object({ email, password: z.string().min(1, 'Enter your password
 const Prediction = z.object({ innings: z.number().int().min(1).max(2), over: z.number().int().min(1).max(50), bucket: z.enum(BUCKETS as ['0-5', '6-10', '11+']) });
 const Chat = z.object({ text: z.string().trim().min(1, 'Write a message.').max(280, 'Keep it under 280 characters.') });
 const Ask = z.object({ question: z.string().trim().min(1, 'Ask a question.').max(300, 'Keep it under 300 characters.') });
+// Names end up in commentary, so only letters and ordinary name punctuation are allowed.
+const personName = z.string().trim().min(2, 'Every name needs at least 2 letters.').max(40, 'Keep names under 40 characters.').regex(/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u, 'Names can only have letters, spaces, dots, hyphens and apostrophes.');
+const unique = (xs: string[]) => new Set(xs.map((x) => x.toLowerCase())).size === xs.length;
+const NewMatch = z.object({
+  teams: z.array(z.object({
+    name: personName,
+    short: z.string().trim().toUpperCase().regex(/^[A-Z]{2,4}$/, 'Use 2 to 4 letters.'),
+    players: z.array(personName).length(11, 'Pick exactly 11 players.'),
+  })).length(2, 'A match needs two teams.')
+    .refine((t) => unique(t.map((x) => x.name)) && unique(t.map((x) => x.short)), 'The two teams need different names and short names.')
+    .refine((t) => unique(t.flatMap((x) => x.players)), 'A player can only be picked once.'),
+  venue: z.string().trim().min(2, 'Enter a venue.').max(80),
+  oversLimit: z.number().int().min(1).max(20).default(20),
+  start: z.boolean().default(false),
+});
 const Since = z.coerce.number().int().min(0).max(4_000_000_000).default(0);
 
 export function createApp() {
@@ -54,6 +69,7 @@ export function createApp() {
   api.get('/auth/me', requireAuth, (req, res) => { res.json({ user: req.user }); });
 
   api.get('/matches', async (_req, res) => { res.json({ matches: await listMatches() }); });
+  api.post('/matches', requireAuth, requireAdmin, async (req, res) => { res.status(201).json({ match: await createMatch(parse(NewMatch, req.body)) }); });
   api.get('/matches/:id', async (req, res) => {
     res.json({ match: toView(await getMatchRow(id(req))), summaries: await latestSummaries(id(req)) });
   });
@@ -62,6 +78,7 @@ export function createApp() {
     res.json({ balls: await ballsSince(id(req), parse(Since, req.query.since === undefined ? 0 : req.query.since)) });
   });
   api.post('/matches/:id/simulate', requireAuth, requireAdmin, async (req, res) => { res.json(await simulate(id(req))); });
+  api.post('/matches/:id/pause', requireAuth, requireAdmin, async (req, res) => { res.json(await pause(id(req))); });
 
   api.post('/matches/:id/predictions', requireAuth, async (req, res) => {
     const b = parse(Prediction, req.body);

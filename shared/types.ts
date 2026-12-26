@@ -61,6 +61,8 @@ export interface MatchView {
   id: string; title: string; venue: string;
   status: 'upcoming' | 'live' | 'innings_break' | 'completed';
   teams: Team[]; oversLimit: number;
+  /** false before the start, after the end, and while an admin has paused play. */
+  running: boolean;
   round: number; innings: number; lastSeq: number; roundStartSeq: number;
   battingTeam: string; bowlingTeam: string;
   score: { runs: number; wickets: number; overs: string; runRate: number };
