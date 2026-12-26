@@ -1,0 +1,84 @@
+import { useState, type FormEvent } from 'react';
+import { SQUADS } from '../../shared/teams.ts';
+import type { MatchView, Team } from '../../shared/types.ts';
+import { api } from './api.ts';
+
+interface Side { pick: string; xi: string[]; name: string; short: string; typed: string }
+const CUSTOM = 'new';
+const sideFor = (short: string): Side => ({ pick: short, xi: SQUADS.find((s) => s.short === short)?.players ?? [], name: '', short: '', typed: '' });
+const listed = (s: Side) => s.typed.split('\n').map((x) => x.trim()).filter(Boolean);
+const toTeam = (s: Side): Team => {
+  const squad = SQUADS.find((x) => x.short === s.pick);
+  return squad ? { name: squad.name, short: squad.short, players: squad.squad.filter((p) => s.xi.includes(p)) } : { name: s.name, short: s.short, players: listed(s) };
+};
+
+export function NewMatch({ onCreated, onClose }: { onCreated: (m: MatchView) => void; onClose: () => void }) {
+  const [sides, setSides] = useState<[Side, Side]>([sideFor('MUM'), sideFor('BLR')]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const teams = sides.map(toTeam);
+  const ready = teams.every((t) => t.players.length === 11);
+  const change = (i: number, next: Partial<Side>) => setSides((s) => s.map((x, k) => (k === i ? { ...x, ...next } : x)) as [Side, Side]);
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ match: MatchView }>('/matches', { body: { teams, venue: f.get('venue'), oversLimit: Number(f.get('overs')), start: f.get('start') === 'on' } });
+      onCreated(r.match);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog className="wide" ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={onClose} aria-labelledby="new-title">
+      <form onSubmit={submit}>
+        <h2 id="new-title">New match</h2>
+        <div className="sides">
+          {sides.map((s, i) => {
+            const squad = SQUADS.find((x) => x.short === s.pick);
+            const count = teams[i].players.length;
+            return (
+              <fieldset key={i}>
+                <legend>{i ? 'Bats second' : 'Bats first'}</legend>
+                <label>Team
+                  <select value={s.pick} onChange={(e) => change(i, sideFor(e.target.value))}>
+                    {SQUADS.map((x) => <option key={x.short} value={x.short} disabled={sides[1 - i].pick === x.short}>{x.name}</option>)}
+                    <option value={CUSTOM}>Create a new team</option>
+                  </select>
+                </label>
+                {squad ? (
+                  <div className="squad" role="group" aria-label={`${squad.name} playing eleven`}>
+                    {squad.squad.map((p) => {
+                      const on = s.xi.includes(p);
+                      return <label key={p} className={on ? 'on' : ''}><input type="checkbox" checked={on} disabled={!on && count === 11} onChange={() => change(i, { xi: on ? s.xi.filter((x) => x !== p) : [...s.xi, p] })} />{p}</label>;
+                    })}
+                  </div>
+                ) : (
+                  <>
+                    <label>Team name<input value={s.name} onChange={(e) => change(i, { name: e.target.value })} maxLength={40} required /></label>
+                    <label>Short name<input value={s.short} onChange={(e) => change(i, { short: e.target.value.toUpperCase() })} minLength={2} maxLength={4} placeholder="PUN" required /></label>
+                    <label>Players, one per line<textarea rows={11} value={s.typed} onChange={(e) => change(i, { typed: e.target.value })} required /></label>
+                  </>
+                )}
+                <p className={count === 11 ? 'muted' : 'error'} role="status">{count} of 11 picked</p>
+              </fieldset>
+            );
+          })}
+        </div>
+        <p className="muted">Players bat in the order shown. The first keeps wicket and the last six bowl.</p>
+        <div className="sides">
+          <label>Venue<input name="venue" maxLength={80} defaultValue="Marine Drive Oval" required /></label>
+          <label>Overs a side<select name="overs" defaultValue="20"><option>5</option><option>10</option><option>20</option></select></label>
+        </div>
+        <label className="check"><input type="checkbox" name="start" defaultChecked />Start the match now</label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row"><button className="button" disabled={busy || !ready}>{busy ? 'Creating' : 'Create match'}</button><button type="button" className="link" onClick={onClose}>Cancel</button></div>
+      </form>
+    </dialog>
+  );
+}

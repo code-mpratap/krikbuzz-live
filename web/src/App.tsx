@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { MatchView } from '../../shared/types.ts';
 import { api, loadSession, saveSession, type Session } from './api.ts';
 import { MatchPage } from './MatchPage.tsx';
+import { NewMatch } from './NewMatch.tsx';
 import { shortOf } from './teams.ts';
 
 const matchFromUrl = () => new URLSearchParams(location.search).get('match') ?? 'demo';
@@ -9,6 +10,7 @@ const matchFromUrl = () => new URLSearchParams(location.search).get('match') ?? 
 export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [auth, setAuth] = useState<'login' | 'signup' | null>(null);
+  const [creating, setCreating] = useState(false);
   const [matches, setMatches] = useState<MatchView[]>([]);
   const [id, setId] = useState(matchFromUrl);
 
@@ -31,7 +33,7 @@ export function App() {
       <header className="top">
         <a className="brand" href="/">Krikbuzz Live</a>
         {session
-          ? <div className="who"><span>{session.user.name}{session.user.role === 'admin' && ' (admin)'}</span><button className="link" onClick={() => signedIn(null)}>Log out</button></div>
+          ? <div className="who">{session.user.role === 'admin' && <button className="button small" onClick={() => setCreating(true)}>New match</button>}<span>{session.user.name}</span><button className="link" onClick={() => signedIn(null)}>Log out</button></div>
           : <button className="button small" onClick={() => setAuth('login')}>Log in</button>}
       </header>
       {matches.length > 1 && (
@@ -39,12 +41,13 @@ export function App() {
           {matches.map((m) => (
             <button key={m.id} aria-current={m.id === id ? 'page' : undefined} onClick={() => open(m.id)}>
               {m.teams[0].short} v {m.teams[1].short}
-              <small>{m.status === 'upcoming' ? 'Not started' : m.status === 'completed' ? 'Finished' : `${shortOf(m, m.battingTeam)} ${m.score.runs}/${m.score.wickets}`}</small>
+              <small>{m.status === 'upcoming' ? 'Not started' : m.status === 'completed' ? 'Finished' : !m.running ? 'Paused' : `${shortOf(m, m.battingTeam)} ${m.score.runs}/${m.score.wickets}`}</small>
             </button>
           ))}
         </nav>
       )}
       <MatchPage key={id} id={id} session={session} needLogin={() => setAuth('signup')} onStarted={refresh} />
+      {creating && <NewMatch onClose={() => setCreating(false)} onCreated={(m) => { setCreating(false); void refresh(); open(m.id); }} />}
       {auth && <AuthDialog start={auth} onDone={signedIn} onClose={() => setAuth(null)} />}
     </>
   );

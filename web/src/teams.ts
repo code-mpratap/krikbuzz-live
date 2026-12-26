@@ -11,5 +11,10 @@ export const KITS: Record<string, { color: string; on: string }> = {
   JAI: { color: '#c71f74', on: '#ffffff' },
   LUC: { color: '#8fd3ff', on: '#0b2233' },
 };
-export const kitOf = (m: MatchView, team: string) => KITS[m.teams.find((t) => t.name === team)?.short ?? ''] ?? KITS.MUM;
+/** For teams an admin creates. */
+const SPARE = [{ color: '#0b6b3a', on: '#ffffff' }, { color: '#f7d33c', on: '#2a2000' }];
+export const kitOf = (m: MatchView, team: string) => {
+  const i = m.teams.findIndex((t) => t.name === team);
+  return KITS[m.teams[i]?.short] ?? SPARE[Math.max(0, i)];
+};
 export const shortOf = (m: MatchView, team: string) => m.teams.find((t) => t.name === team)?.short ?? team;

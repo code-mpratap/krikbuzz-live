@@ -92,7 +92,7 @@ function Scoreboard({ m, balls, connection, compact }: { m: MatchView; balls: Ba
       <div className="score">
         <div className="score-top">
           <h1>{m.title}</h1>
-          <span className={`status ${connection}`} role="status">{connection === 'live' && (upcoming || m.status === 'completed') ? (upcoming ? 'Not started' : 'Finished') : STATUS[connection]}</span>
+          <span className={`status ${connection}`} role="status">{connection === 'live' && !m.running ? (upcoming ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Paused') : STATUS[connection]}</span>
         </div>
         <p className="team">{m.battingTeam}{upcoming ? ' bat first' : ''}</p>
         <div className="total">
@@ -166,12 +166,14 @@ function Feed({ data, session, onStarted }: { data: MatchData; session: Session 
   const [all, setAll] = useState(false);
   const [error, setError] = useState('');
   const m = data.match!;
-  const start = async () => {
+  const act = async (what: 'simulate' | 'pause') => {
     setError('');
-    try { await api(`/matches/${m.id}/simulate`, { method: 'POST' }); onStarted(); } catch (e) { setError((e as Error).message); }
+    try { await api(`/matches/${m.id}/${what}`, { method: 'POST' }); onStarted(); } catch (e) { setError((e as Error).message); }
   };
-  const canStart = session?.user.role === 'admin' && (m.status === 'upcoming' || m.status === 'completed');
-  const admin = canStart && <><button className="button" onClick={start}>Start match</button>{error && <p className="error" role="alert">{error}</p>}</>;
+  const label = m.running ? 'Pause match' : m.status === 'upcoming' ? 'Start match' : m.status === 'completed' ? 'Play again' : 'Resume match';
+  const admin = session?.user.role === 'admin' && m.id !== 'demo' && (
+    <div className="admin"><button className="button quiet" onClick={() => act(m.running ? 'pause' : 'simulate')}>{label}</button>{error && <p className="error" role="alert">{error}</p>}</div>
+  );
   if (!data.balls.length) return <div className="state"><h2>No balls yet</h2><p>Commentary starts with the first delivery.</p>{admin}</div>;
   const shown = [...data.balls].reverse().slice(0, all ? undefined : 36);
   const summaries = data.summaries.filter((s) => s.round === m.round);
