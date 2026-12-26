@@ -13,5 +13,5 @@ export const config = {
   adminEmail: env.ADMIN_EMAIL?.trim().toLowerCase() || null,
   adminPassword: env.ADMIN_PASSWORD || null,
   ballIntervalMs: Math.max(200, Number(env.BALL_INTERVAL_MS ?? 2500)),
-  retentionHours: Number(env.RETENTION_HOURS ?? 24),
+  ballRetentionHours: Number(env.BALL_RETENTION_HOURS ?? 6),
 };

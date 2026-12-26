@@ -153,13 +153,13 @@ export async function simulate(matchId: string) {
   return { started: r.affectedRows > 0, match: toView(await getMatchRow(matchId)) };
 }
 
-/** The demo never stops, so old rounds are removed after the retention window. */
+/** The demo never stops, so finished rounds are removed: balls after a few hours, predictions after a day. */
 export async function prune() {
-  const cutoff = Date.now() - config.retentionHours * 3_600_000;
+  const cutoff = Date.now() - config.ballRetentionHours * 3_600_000;
   for (const m of await rows<MatchRow>('SELECT * FROM matches')) {
     let n: number;
     do n = (await run('DELETE FROM balls WHERE match_id = ? AND round_no < ? AND ts < ? ORDER BY seq LIMIT 5000', [m.id, m.state.round, cutoff])).affectedRows; while (n === 5000);
-    await run('DELETE FROM predictions WHERE match_id = ? AND round_no < ? AND created_at < FROM_UNIXTIME(?)', [m.id, m.state.round, cutoff / 1000]);
+    await run('DELETE FROM predictions WHERE match_id = ? AND round_no < ? AND created_at < NOW(3) - INTERVAL 24 HOUR', [m.id, m.state.round]);
     await run('DELETE FROM innings_summaries WHERE match_id = ? AND round_no < ?', [m.id, m.state.round - 200]);
   }
 }
