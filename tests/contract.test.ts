@@ -126,7 +126,12 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     const fans = Array.from({ length: 50 }, () => listen());
     await Promise.all(fans.map((f) => f.until(() => f.ws.readyState === WebSocket.OPEN)));
     const late: number[] = [];
-    for (const f of fans) f.ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'ball') late.push(Date.now() - m.ts); });
+    const first = new Map<number, number>();
+    for (const f of fans) f.ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'ball') {
+      // Against a remote server the two clocks differ, so measure from the first fan to get the ball.
+      if (!first.has(m.seq)) first.set(m.seq, Date.now());
+      late.push(Date.now() - (remote ? first.get(m.seq)! : m.ts));
+    } });
     await Promise.all(fans.map((f) => f.until(() => f.seqs().length >= 8, 40_000)));
     for (const f of fans) { expect(consecutive(f.seqs())).toBe(true); f.ws.close(); }
     expect(Math.max(...late)).toBeLessThan(1000);
