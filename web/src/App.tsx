@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { MatchView } from '../../shared/types.ts';
 import { api, loadSession, saveSession, type Session } from './api.ts';
 import { MatchPage } from './MatchPage.tsx';
+import { shortOf } from './teams.ts';
 
 const matchFromUrl = () => new URLSearchParams(location.search).get('match') ?? 'demo';
 
@@ -14,11 +15,12 @@ export function App() {
   const refresh = () => api<{ matches: MatchView[] }>('/matches').then((r) => setMatches(r.matches), () => {});
   useEffect(() => {
     void refresh();
+    const poll = setInterval(() => { if (!document.hidden) void refresh(); }, 10_000);
     const expired = () => { setSession(null); setAuth('login'); };
     const back = () => setId(matchFromUrl());
     window.addEventListener('session-expired', expired);
     window.addEventListener('popstate', back);
-    return () => { window.removeEventListener('session-expired', expired); window.removeEventListener('popstate', back); };
+    return () => { clearInterval(poll); window.removeEventListener('session-expired', expired); window.removeEventListener('popstate', back); };
   }, []);
 
   const open = (next: string) => { history.pushState(null, '', `?match=${next}`); setId(next); };
@@ -37,7 +39,7 @@ export function App() {
           {matches.map((m) => (
             <button key={m.id} aria-current={m.id === id ? 'page' : undefined} onClick={() => open(m.id)}>
               {m.teams[0].short} v {m.teams[1].short}
-              <small>{m.status === 'upcoming' ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Live'}</small>
+              <small>{m.status === 'upcoming' ? 'Not started' : m.status === 'completed' ? 'Finished' : `${shortOf(m, m.battingTeam)} ${m.score.runs}/${m.score.wickets}`}</small>
             </button>
           ))}
         </nav>
