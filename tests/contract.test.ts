@@ -112,6 +112,42 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     l.ws.close();
   });
 
+  it.skipIf(!!remote)('admin creates a match with a chosen XI, pauses and resumes it', async () => {
+    const admin = (await api('POST', '/api/auth/login', { email: 'admin@example.com', password: 'admin-password' })).body.token;
+    const letters = 'ABCDEFGHIJK'.split('');
+    const body = {
+      teams: [{ name: 'Pune Panthers', short: 'pun', players: letters.map((l) => `Player ${l}`) }, { name: 'Goa Gulls', short: 'GOA', players: letters.map((l) => `Gull ${l}`) }],
+      venue: 'Test Ground', oversLimit: 5, start: true,
+    };
+    expect((await api('POST', '/api/matches', body)).status).toBe(401);
+    expect((await api('POST', '/api/matches', body, fan)).status).toBe(403);
+    const short = structuredClone(body);
+    short.teams[0].players.pop();
+    expect((await api('POST', '/api/matches', short, admin)).status).toBe(400);
+    const twice = structuredClone(body);
+    twice.teams[1].players[0] = 'Player A';
+    expect((await api('POST', '/api/matches', twice, admin)).status).toBe(400);
+
+    const made = await api('POST', '/api/matches', body, admin);
+    expect(made.status).toBe(201);
+    const path = `/api/matches/${made.body.match.id}`;
+    const l = listen(0, made.body.match.id);
+    await l.until(() => l.seqs().length >= 2);
+    const ball = l.msgs.find((m) => m.type === 'ball');
+    expect([ball.batter, ball.nonStriker]).toEqual(['Player A', 'Player B']);
+
+    expect((await api('POST', `${path}/pause`, {}, fan)).status).toBe(403);
+    expect((await api('POST', '/api/matches/demo/pause', {}, admin)).status).toBe(409);
+    const at = (await api('POST', `${path}/pause`, {}, admin)).body.match;
+    expect(at.running).toBe(false);
+    await wait(800);
+    expect((await api('GET', path)).body.match.lastSeq).toBe(at.lastSeq);
+    await api('POST', `${path}/simulate`, {}, admin);
+    await l.until(() => l.seqs().at(-1)! > at.lastSeq);
+    expect(consecutive(l.seqs())).toBe(true);
+    l.ws.close();
+  });
+
   it('matches and balls', async () => {
     expect((await api('GET', '/api/matches')).body.matches.some((m: any) => m.id === 'demo')).toBe(true);
     const all = (await api('GET', '/api/matches/demo/balls?since=0')).body.balls;
