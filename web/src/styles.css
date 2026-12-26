@@ -19,12 +19,12 @@ button:disabled { cursor: default; }
 small { font-size: .82rem; }
 
 .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .45rem 1rem; padding-top: max(.45rem, env(safe-area-inset-top)); background: var(--night); color: #fff; }
-.brand { font: 800 1.45rem/1.2 var(--display); color: inherit; text-decoration: none; }
+.brand { white-space: nowrap; font: 800 1.45rem/1.2 var(--display); color: inherit; text-decoration: none; }
 .top :focus-visible, .matches :focus-visible { outline-color: var(--six); }
 .who { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link { background: none; border: 0; padding: .6rem .2rem; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.button { background: var(--night); color: #fff; border: 0; border-radius: 12px; padding: .5rem 1.1rem; min-height: 46px; font-weight: 700; }
+.button { white-space: nowrap; background: var(--night); color: #fff; border: 0; border-radius: 12px; padding: .5rem 1.1rem; min-height: 46px; font-weight: 700; }
 .button:hover:not(:disabled) { background: #2b3778; }
 .button:active:not(:disabled), .buckets button:active:not(:disabled), .cheers button:active { transform: scale(.96); }
 .button:disabled { opacity: .6; }
