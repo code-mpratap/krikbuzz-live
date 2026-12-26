@@ -8,6 +8,7 @@ A simulated match (`demo`) is always on, with a new ball every 2.5 seconds. Team
 
 ## Features
 
+- **Live ground:** each shot is drawn to the part of the field it went to, in the batting side's colours.
 - **Live feed:** every ball reaches every fan over WebSocket. A fan who drops out gets every missed ball, in order, on return.
 - **Predictions:** guess the runs in the next over (0-5, 6-10, 11+). Locked at the over's first ball. 10 points for the right range, 3 for a neighbouring one.
 - **Chat:** real time, 5 messages per 10 seconds, abuse blocked by a word list plus an AI check.
