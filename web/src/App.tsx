@@ -1,0 +1,84 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { MatchView } from '../../shared/types.ts';
+import { api, loadSession, saveSession, type Session } from './api.ts';
+import { MatchPage } from './MatchPage.tsx';
+
+const matchFromUrl = () => new URLSearchParams(location.search).get('match') ?? 'demo';
+
+export function App() {
+  const [session, setSession] = useState<Session | null>(loadSession);
+  const [auth, setAuth] = useState<'login' | 'signup' | null>(null);
+  const [matches, setMatches] = useState<MatchView[]>([]);
+  const [id, setId] = useState(matchFromUrl);
+
+  const refresh = () => api<{ matches: MatchView[] }>('/matches').then((r) => setMatches(r.matches), () => {});
+  useEffect(() => {
+    void refresh();
+    const expired = () => { setSession(null); setAuth('login'); };
+    const back = () => setId(matchFromUrl());
+    window.addEventListener('session-expired', expired);
+    window.addEventListener('popstate', back);
+    return () => { window.removeEventListener('session-expired', expired); window.removeEventListener('popstate', back); };
+  }, []);
+
+  const open = (next: string) => { history.pushState(null, '', `?match=${next}`); setId(next); };
+  const signedIn = (s: Session | null) => { saveSession(s); setSession(s); setAuth(null); };
+
+  return (
+    <>
+      <header className="top">
+        <a className="brand" href="/">Krikbuzz <b>Live</b></a>
+        {session
+          ? <div className="who"><span>{session.user.name}{session.user.role === 'admin' && ' (admin)'}</span><button className="link" onClick={() => signedIn(null)}>Log out</button></div>
+          : <button className="button small" onClick={() => setAuth('login')}>Log in</button>}
+      </header>
+      {matches.length > 1 && (
+        <nav className="matches" aria-label="Matches">
+          {matches.map((m) => (
+            <button key={m.id} aria-current={m.id === id ? 'page' : undefined} onClick={() => open(m.id)}>
+              {m.teams[0].short} v {m.teams[1].short}
+              <small>{m.status === 'upcoming' ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Live'}</small>
+            </button>
+          ))}
+        </nav>
+      )}
+      <MatchPage key={id} id={id} session={session} needLogin={() => setAuth('signup')} onStarted={refresh} />
+      {auth && <AuthDialog start={auth} onDone={signedIn} onClose={() => setAuth(null)} />}
+    </>
+  );
+}
+
+function AuthDialog({ start, onDone, onClose }: { start: 'login' | 'signup'; onDone: (s: Session) => void; onClose: () => void }) {
+  const [mode, setMode] = useState<'login' | 'signup'>(start);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      onDone(await api<Session>(`/auth/${mode}`, { body: Object.fromEntries(new FormData(e.currentTarget)) }));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={onClose} aria-labelledby="auth-title">
+      <form onSubmit={submit}>
+        <h2 id="auth-title">{mode === 'signup' ? 'Create your fan account' : 'Log in'}</h2>
+        <p className="muted">You need an account to predict overs, chat and ask questions.</p>
+        {mode === 'signup' && <label>Name<input name="name" autoComplete="nickname" maxLength={60} required /></label>}
+        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+        <label>Password<input name="password" type="password" minLength={mode === 'signup' ? 8 : 1} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required aria-describedby={mode === 'signup' ? 'pw-hint' : undefined} /></label>
+        {mode === 'signup' && <small id="pw-hint" className="muted">At least 8 characters.</small>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="button" disabled={busy}>{busy ? 'One moment…' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
+        <div className="row">
+          <button type="button" className="link" onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setError(''); }}>{mode === 'signup' ? 'I already have an account' : 'Create an account'}</button>
+          <button type="button" className="link" onClick={onClose}>Not now</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
