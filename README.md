@@ -12,6 +12,7 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 - **Live feed:** every ball reaches every fan over WebSocket. A fan who drops out gets every missed ball, in order, on return.
 - **Predictions:** guess the runs in the next over (0-5, 6-10, 11+). Locked at the over's first ball. 10 points for the right range, 3 for a neighbouring one.
 - **Chat:** real time, 5 messages per 10 seconds, abuse blocked by a word list plus an AI check.
+- **Admin:** create a match from the eight squads or a new team, pick each playing XI, then start, pause and resume it.
 - **AI:** commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
 - **Extras:** installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
 
@@ -28,7 +29,7 @@ npm start                # http://localhost:3000
 
 The database and tables are created on first start. For development run `npm run dev` (server) and `npm run dev:web` (client with hot reload). Without an AI key the app still works, with plain commentary and keyword-based answers.
 
-Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the admin, who can start the second match.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the admin.
 
 ## Test it
 
@@ -56,7 +57,8 @@ The `Dockerfile` builds one service that serves the web app, API and WebSocket. 
 - `GET /api/matches/:id/leaderboard`
 - `GET` and `POST /api/matches/:id/chat` `{text}`
 - `POST /api/matches/:id/ask` `{question}`
-- `POST /api/matches/:id/simulate` (admin)
+- `POST /api/matches` `{teams, venue, oversLimit, start}` (admin): `teams` is two of `{name, short, players}` with 11 players each
+- `POST /api/matches/:id/simulate` and `POST /api/matches/:id/pause` (admin)
 - `WS /ws?matchId=<id>&since=<seq>`
 
 ## More
