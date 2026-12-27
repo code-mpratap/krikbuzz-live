@@ -24,6 +24,9 @@ export function withinBudget(job: string, perDay: number, now = Date.now()): boo
   return ok;
 }
 
+/** Now and then Gemini thinks for some 600 tokens first, and they count towards the limit. Without room for them the answer is cut off. */
+const THINKING_ROOM = 2000;
+
 /** Asks for a JSON object. Throws when every provider fails; every caller has a non-AI fallback. */
 export async function askJson(opts: { system: string; user: string; tier: 'fast' | 'smart'; timeoutMs: number; maxTokens?: number }): Promise<any> {
   let last = new Error('no LLM provider configured');
@@ -39,7 +42,7 @@ export async function askJson(opts: { system: string; user: string; tier: 'fast'
           model,
           messages: [{ role: 'system', content: opts.system }, { role: 'user', content: opts.user }],
           response_format: { type: 'json_object' },
-          max_tokens: opts.maxTokens ?? 1000,
+          max_tokens: (opts.maxTokens ?? 1000) + (p.name === 'gemini' ? THINKING_ROOM : 0),
           ...(model.includes('gpt-oss') || p.name === 'gemini' ? { reasoning_effort: 'low' } : {}),
         }),
       });
@@ -49,6 +52,7 @@ export async function askJson(opts: { system: string; user: string; tier: 'fast'
       }
       if (!res.ok) throw new Error(`${p.name} answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const body: any = await res.json();
+      if (body.choices[0].finish_reason === 'length') throw new Error('the answer was cut off at the token limit');
       return JSON.parse(body.choices[0].message.content);
     } catch (err) {
       last = err as Error;
