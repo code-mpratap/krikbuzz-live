@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { MatchView } from '../../shared/types.ts';
 import type { Session } from './api.ts';
+import { BackToTop } from './BackToTop.tsx';
 import { Ground } from './Ground.tsx';
 import { Tour } from './HomeTour.tsx';
 import { Link } from './Link.tsx';
@@ -131,7 +132,7 @@ export function Home({ matches, session, onJoin }: { matches: MatchView[]; sessi
               <button className={`${bright} mt-6`} onClick={onJoin}>Create a free account</button>
             </>
           )}
-          <footer className="mt-16 border-t border-white/20 pt-5 text-[#c3caea]"><b className="font-display text-[1.2rem] text-white">Krikbuzz Live</b><p>The teams and players here are made up, and their matches are simulated.</p></footer>
+          <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-5 text-[#c3caea]"><div><b className="font-display text-[1.2rem] text-white">Krikbuzz Live</b><p>The teams and players here are made up, and their matches are simulated.</p></div><BackToTop className="min-h-[44px] rounded-[12px] px-4 font-bold text-white inset-ring-2 inset-ring-white/50 hover:bg-white/10" /></footer>
         </section>
       </div>
     </main>

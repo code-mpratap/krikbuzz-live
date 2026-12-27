@@ -208,7 +208,8 @@ test('every part of the match opens and fits the screen', async ({ page }) => {
   await expect.poll(() => page.getByText(/^End of over \d+/).count(), { timeout: 60_000 }).toBeGreaterThan(1);
   for (const part of ['Scorecard', 'Overs', 'Graphs', 'Squads']) {
     await page.getByRole('navigation', { name: 'Match', exact: true }).getByRole('button', { name: part }).click();
-    await expect(page.getByRole('region', { name: part })).toBeVisible();
+    await expect(page.getByRole('region', { name: part })).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Match', exact: true })).toBeInViewport(); // The page did not jump past it.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), part).toBe(true);
   }
 });
@@ -224,4 +225,62 @@ test('home tells what the app does, with the match that is on now', async ({ pag
   await step.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await expect(page.getByText('Who is the top scorer?').filter({ visible: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('the ground follows a fan down the page, can be moved, and leads back up', async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 640 });
+  await open(page);
+  const mini = page.getByRole('button', { name: 'Go up to the ground' });
+  await expect(mini).toHaveCount(0);
+  const down = () => page.evaluate(() => scrollTo(0, 900));
+  await expect.poll(async () => { await down(); return mini.count(); }, { timeout: 40_000 }).toBe(1);
+  const size = page.viewportSize()!;
+  const frame = mini.locator('..');
+  const start = (await frame.boundingBox())!;
+  expect(start.x + start.width).toBeGreaterThan(size.width - 50); // It starts at the right edge.
+
+  // Dragged far past the top left corner, it stops at the edge, and that was not a click.
+  await page.mouse.move(start.x + 40, start.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(start.x - 60, start.y - 60, { steps: 4 });
+  await page.mouse.move(-200, -200, { steps: 4 });
+  await page.mouse.up();
+  const moved = (await frame.boundingBox())!;
+  expect([Math.round(moved.x), Math.round(moved.y)]).toEqual([8, 8]);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
+
+  await mini.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(mini).toHaveCount(0);
+});
+
+test('the ground names who is in the middle, opens full screen from both places, and the page end leads back up', async ({ page }) => {
+  await open(page);
+  const board = page.getByRole('region', { name: 'Scoreboard' });
+  const bar = board.getByRole('group', { name: 'In the middle now' });
+  for (const part of ['On strike', 'Non-striker', 'Bowling']) await expect(bar).toContainText(part);
+  const full = page.getByRole('dialog', { name: /full screen$/ });
+  await board.getByRole('button', { name: 'Full screen' }).click();
+  await expect(full.getByRole('group', { name: 'In the middle now' })).toContainText('On strike');
+  expect(await full.evaluate((e) => [e.clientWidth >= innerWidth, e.scrollWidth <= e.clientWidth])).toEqual([true, true]);
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(full).toHaveCount(0);
+
+  const top = page.getByRole('button', { name: 'Back to top' });
+  await expect.poll(async () => { await page.evaluate(() => scrollTo(0, 1e6)); return page.evaluate(() => scrollY); }, { timeout: 40_000 }).toBeGreaterThan(900);
+  await page.getByRole('button', { name: 'Go up to the ground' }).locator('..').getByRole('button', { name: 'Full screen' }).click();
+  await expect(full).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(full).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300); // Back where the fan was.
+  await top.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('the nearest fielder runs to the ball, and goes back', async ({ page }) => {
+  await open(page);
+  // How far the fielders are from their own places, at any moment.
+  const strayed = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('[data-fielder]')].map((e) => { const t = getComputedStyle(e).transform; const m = new DOMMatrix(t === 'none' ? undefined : t); return Math.hypot(m.e, m.f); })));
+  await expect.poll(strayed, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(10);
+  await expect.poll(strayed, { timeout: 30_000, intervals: [100] }).toBe(0);
 });

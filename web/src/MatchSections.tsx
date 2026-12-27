@@ -49,6 +49,55 @@ function BowlTable({ lines, balls, innings, now }: { lines: BowlingLine[]; balls
   );
 }
 
+/** "K Selvan", as a TV strip has it when there is little room. */
+const initial = (name: string) => { const [first, ...rest] = name.split(' '); return rest.length ? `${first[0]} ${rest.join(' ')}` : name; };
+const Bat = () => <svg className="size-[15px] flex-none fill-six" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1.6 14.4 5 6.2 13.2a1.6 1.6 0 0 1-2.2 0L2.8 12a1.6 1.6 0 0 1 0-2.2z" /></svg>;
+/** The strip along the bottom of a TV picture: who faces, who waits at the other end, who bowls. */
+export function TvBar({ m, balls, score = false }: { m: MatchView; balls: Ball[]; score?: boolean }) {
+  const inn = useMemo(() => balls.filter((b) => b.innings === m.innings), [balls, m.innings]);
+  const card = useMemo(() => buildScorecard(inn)[0], [inn]);
+  if (m.status !== 'live') return null;
+  const bowler = card?.bowling.find((b) => b.name === m.bowler);
+  const over = oversOf(inn).at(-1) ?? [];
+  const cell = 'flex min-w-0 items-center justify-between gap-2';
+  return (
+    <div className="grid grid-cols-2 bg-[#0f1638] text-[.95rem] leading-tight text-white min-[640px]:grid-cols-[1fr_auto_1fr]" role="group" aria-label="In the middle now">
+      <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 border-l-6 px-3 py-2 min-[640px]:col-span-1 min-[640px]:grid-cols-1" style={{ borderColor: kitOf(m, m.battingTeam).color }}>
+        {[m.striker, m.nonStriker].map((name, i) => {
+          const b = card?.batting.find((x) => x.name === name);
+          return (
+            <div key={name} className={cell}>
+              <dt className={`flex min-w-0 items-center gap-[.35rem] ${i ? 'text-[#c3caea]' : 'font-bold'}`}>{i ? <span className="w-[15px] flex-none max-[639px]:hidden" /> : <Bat />}<span className="min-w-0"><span className="block truncate min-[640px]:hidden">{initial(name)}</span><span className="block truncate max-[639px]:hidden">{name}</span><small className="block font-normal text-[#c3caea]">{i ? 'Non-striker' : 'On strike'}</small></span></dt>
+              <dd className="whitespace-nowrap tabular-nums"><b>{b?.runs ?? 0}</b> <small>({b?.balls ?? 0})</small></dd>
+            </div>
+          );
+        })}
+      </dl>
+      {score && <p className="grid content-center bg-team px-5 py-1 text-center text-on-team max-[639px]:order-first max-[639px]:col-span-2"><b className="font-display text-[1.9rem]/none font-extrabold whitespace-nowrap tabular-nums">{shortOf(m, m.battingTeam)} {m.score.runs}/{m.score.wickets}</b><small>{m.score.overs} overs{m.target ? `, target ${m.target}` : ''}</small></p>}
+      <div className="col-span-2 flex items-center justify-between gap-3 border-l-6 px-3 py-2 max-[639px]:border-t max-[639px]:border-t-white/15 min-[640px]:col-start-3 min-[640px]:flex-col min-[640px]:items-stretch min-[640px]:justify-center min-[640px]:gap-1" style={{ borderLeftColor: kitOf(m, m.bowlingTeam).color }}>
+        <dl className={cell}><dt className="min-w-0"><b className="block truncate">{m.bowler ?? 'Next bowler to come'}</b><small className="block text-[#c3caea]">Bowling</small></dt>{m.bowler && <dd className="whitespace-nowrap tabular-nums"><b>{bowler?.wickets ?? 0}/{bowler?.runs ?? 0}</b> <small>({oversText(bowler?.legal ?? 0)})</small></dd>}</dl>
+        <p className="flex flex-wrap gap-x-[.45rem] font-bold" aria-label="This over">{over.map((b) => <span key={b.seq} className={b.wicket ? 'text-[#ff8a96]' : b.batRuns >= 4 ? 'text-six' : ''}>{chipText(b)}</span>)}</p>
+      </div>
+    </div>
+  );
+}
+
+const word = (b: Ball) => (b.wicket ? 'Wicket' : b.extraType ? { wide: 'Wide', noball: 'No-ball', bye: 'Bye', legbye: 'Leg bye' }[b.extraType] : b.batRuns === 6 ? 'SIX' : b.batRuns === 4 ? 'FOUR' : b.batRuns ? count(b.batRuns, 'run') : 'Dot');
+export function LastBalls({ balls }: { balls: Ball[] }) {
+  return (
+    <>
+      <h2 className="font-semibold text-muted">Ball by ball</h2>
+      {!balls.length && <p className="mt-2">Starts with the first delivery.</p>}
+      <ul className="mt-2 grid gap-[.45rem]">{balls.slice(-5).reverse().map((b, i) => (
+        <li key={b.seq} className={`flex items-center justify-between ${i ? '' : 'motion-safe:animate-pop'}`}>
+          <span className="tabular-nums">{at(b)}</span>
+          <span className={`rounded-full px-3 text-[.9rem] font-bold ${b.wicket ? 'bg-ball text-white' : b.batRuns === 6 ? 'bg-six' : b.batRuns === 4 ? 'bg-grass text-white' : 'bg-tint'}`}>{word(b)}</span>
+        </li>
+      ))}</ul>
+    </>
+  );
+}
+
 /** Who is in the middle, and how the innings is going. */
 export function LiveTables({ m, balls, narrow = false }: { m: MatchView; balls: Ball[]; narrow?: boolean }) {
   const inn = useMemo(() => balls.filter((b) => b.innings === m.innings), [balls, m.innings]);

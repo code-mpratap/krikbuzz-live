@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { plainLine, type Lang } from '../../shared/commentary.ts';
 import { buildScorecard } from '../../shared/cricket.ts';
 import type { Ball, MatchResult, MatchView } from '../../shared/types.ts';
@@ -7,7 +7,10 @@ import { storyOf } from '../../shared/story.ts';
 import { Scorer } from './Scorer.tsx';
 import { Ground } from './Ground.tsx';
 import { Ask, Chat, Predict } from './Panels.tsx';
-import { Chip, describe, Graphs, LiveTables, OverBand, Overs, Scorecard, Squads } from './MatchSections.tsx';
+import { BackToTop, toTop } from './BackToTop.tsx';
+import { FullButton, FullGround } from './FullGround.tsx';
+import { MiniGround } from './MiniGround.tsx';
+import { Chip, describe, Graphs, LastBalls, LiveTables, OverBand, Overs, Scorecard, Squads, TvBar } from './MatchSections.tsx';
 import { Player as BestPlayer, roundsOf, useResults } from './Result.tsx';
 import { kitOf } from './teams.ts';
 import { errorText, heading, panel, primary, quiet, state, stateTitle } from './ui.ts';
@@ -32,6 +35,15 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
   const [tab, setTab] = useState<Tab>('Match');
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).get('tab') === 'scorecard' ? 'Scorecard' : 'Live'));
   const wide = useWide();
+  const [full, setFull] = useState(false);
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  // The part above the tabs is taller on Live. So on a change, the page moves with the tabs, and they stay under the finger.
+  const viewTabs = useRef<HTMLElement>(null);
+  const tabsWere = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (tabsWere.current !== null && viewTabs.current) scrollBy(0, viewTabs.current.getBoundingClientRect().top - tabsWere.current);
+    tabsWere.current = null;
+  }, [view]);
   const m = data.match;
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('krikbuzz.lang') === 'hi' ? 'hi' : 'en'));
   const speak = (l: Lang) => { setLang(l); localStorage.setItem('krikbuzz.lang', l); };
@@ -47,8 +59,8 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
     : view === 'Squads' ? <Squads m={m} balls={data.balls} />
     : <><LiveTables m={m} balls={data.balls} />{result && <LastResult result={result} now={m.status === 'completed'} />}<WicketAlerts id={id} session={session} needLogin={needLogin} /><Feed data={data} story={story} lang={lang} speak={speak} session={session} onStarted={onStarted} /></>;
   const views = (
-    <nav className="flex overflow-x-auto border-b border-line bg-paper px-2 wide:px-gutter" aria-label="Match">
-      {VIEWS.map((v) => <button key={v} aria-current={v === view ? 'true' : undefined} onClick={() => setView(v)} className="min-h-[48px] border-b-4 border-transparent px-[.8rem] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-team aria-[current]:font-bold aria-[current]:text-ink wide:px-4">{v}</button>)}
+    <nav ref={viewTabs} className="flex overflow-x-auto border-b border-line bg-paper px-2 wide:px-gutter" aria-label="Match">
+      {VIEWS.map((v) => <button key={v} aria-current={v === view ? 'true' : undefined} onClick={() => { if (v !== view) tabsWere.current = viewTabs.current!.getBoundingClientRect().top; setView(v); }} className="min-h-[48px] border-b-4 border-transparent px-[.8rem] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-team aria-[current]:font-bold aria-[current]:text-ink wide:px-4">{v}</button>)}
     </nav>
   );
   const side = { Predict: <Predict data={data} id={id} session={session} needLogin={needLogin} />, Chat: <Chat data={data} id={id} session={session} needLogin={needLogin} />, Ask: <Ask id={id} session={session} needLogin={needLogin} /> };
@@ -65,22 +77,29 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
     </nav>
   );
 
+  const lastBall = data.balls.at(-1);
+  const caption = lastBall && ((lang === 'hi' ? lastBall.commentaryHi : lastBall.commentary) ?? plainLine(lastBall, lang));
   const kit = kitOf(m, m.battingTeam);
+  const colours = { '--team': kit.color, '--on-team': kit.on } as CSSProperties;
   const lastChat = data.chat.at(-1);
   return (
-    <main className="pb-24 wide:pb-12" style={{ '--team': kit.color, '--on-team': kit.on } as CSSProperties}>
-      <Scoreboard m={m} balls={data.balls} connection={connection} heardAt={data.heardAt} watching={data.watching} compact={view !== 'Live' || (!wide && tab !== 'Match')} />
+    <main className="pb-24 wide:pb-12" style={colours}>
+      <Scoreboard m={m} balls={data.balls} connection={connection} heardAt={data.heardAt} watching={data.watching} compact={view !== 'Live' || (!wide && tab !== 'Match')} wide={wide} caption={caption} lang={lang} stage={setStage} onFull={() => setFull(true)} />
+      <MiniGround m={m} balls={data.balls} stage={stage} onOpen={() => { setTab('Match'); setView('Live'); toTop(); }} onFull={() => setFull(true)} />
+      {full && <FullGround m={m} balls={data.balls} caption={caption} lang={lang} style={colours} onClose={() => setFull(false)} />}
       {(wide || tab === 'Match') && views}
       {wide ? (
         <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(330px,1fr)] items-start gap-6 px-gutter py-5">
           {/* When content above changes, the browser keeps one thing still on the screen. It must be the right side, not this growing list. */}
           <div className="[overflow-anchor:none]">{main}</div>
           <div className="grid gap-4">{side.Predict}{side.Ask}{side.Chat}</div>
+          <div className="col-span-2 text-center"><BackToTop /></div>
         </div>
       ) : (
         <>
           {tab === 'Match' && view === 'Live' && lastChat && <button className="block w-full truncate bg-tint px-4 py-[.65rem] text-left" onClick={() => setTab('Chat')}><b>{lastChat.name}</b> {lastChat.text}</button>}
           {tab === 'Match' ? main : side[tab]}
+          {tab === 'Match' && <div className="px-4 pt-4"><BackToTop /></div>}
           {tabs}
         </>
       )}
@@ -113,7 +132,7 @@ function useDelayed(m: MatchView, heardAt: number) {
 
 const STATUS: Record<Connection, string> = { connecting: 'Connecting', live: 'Live', reconnecting: 'Reconnecting. You will get every ball you missed.', offline: 'Offline. Showing the last saved score.' };
 
-function Scoreboard({ m, balls, connection, heardAt, watching, compact }: { m: MatchView; balls: Ball[]; connection: Connection; heardAt: number; watching: number | null; compact: boolean }) {
+function Scoreboard({ m, balls, connection, heardAt, watching, compact, wide, caption, lang, stage, onFull }: { m: MatchView; balls: Ball[]; connection: Connection; heardAt: number; watching: number | null; compact: boolean; wide: boolean; caption?: string; lang: Lang; stage: (e: HTMLElement | null) => void; onFull: () => void }) {
   const delayed = useDelayed(m, heardAt);
   const last = balls.at(-1);
   const over = last ? balls.filter((b) => b.innings === last.innings && b.over === last.over) : [];
@@ -124,51 +143,70 @@ function Scoreboard({ m, balls, connection, heardAt, watching, compact }: { m: M
   const upcoming = m.status === 'upcoming';
   const chasing = m.innings === 2 && m.target !== null && m.status === 'live';
 
-  const rate = 'font-display text-[1.35rem]/none font-extrabold tabular-nums wide:text-[1.8rem]';
+  const live = connection === 'live';
+  const status = <span className={`font-semibold ${live ? 'before:mr-[6px] before:inline-block before:size-[9px] before:animate-beat before:rounded-full before:bg-current' : ''}`} role="status">{live && !m.running ? (upcoming ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Paused') : live && delayed ? 'Updates from the ground are delayed' : STATUS[connection]}</span>;
+  const total = <span className={`block origin-bottom-left animate-bump font-display leading-[.95] font-extrabold tracking-[-.03em] tabular-nums ${compact ? 'text-[3.4rem]' : 'text-[4.6rem] wide:text-[5.4rem]'}`} key={m.score.runs * 100 + m.score.wickets}>{m.score.runs}<i className="text-[.58em] tracking-normal not-italic">/{m.score.wickets}</i></span>;
+  const text = m.result ?? (upcoming ? `Starts when the admin begins it, at ${m.venue}` : m.status === 'innings_break' ? `Innings break. ${m.bowlingTeam} need ${m.target} to win.` : `First innings at ${m.venue}`);
+  const strip = over.length > 0 && (
+    <div className="flex min-h-[52px] w-full max-w-[620px] items-center gap-[.35rem] rounded-[26px] bg-night py-[.4rem] pr-2 pl-[.9rem] text-white" aria-label={`Over ${last!.over}`}>
+      <span className="mr-[.2rem] font-semibold whitespace-nowrap">Over {last!.over}</span>
+      <span className="flex min-w-0 flex-wrap gap-[.3rem]">{over.map((b) => <Chip key={b.seq} b={b} className={b === last ? 'animate-land' : ''} />)}</span>
+      <b className="ml-auto px-[.6rem] font-display text-[1.5rem]/none font-extrabold">{over.reduce((t, b) => t + b.runs, 0)}</b>
+    </div>
+  );
+  const news = <p className="sr-only" aria-live="polite">{last && (last.wicket || last.batRuns >= 4) ? `${describe(last)}. ${last.battingTeam} ${last.score.runs} for ${last.score.wickets}` : ''}</p>;
+  const big = 'font-display text-[1.35rem]/none font-extrabold tabular-nums';
+
+  if (compact) return (
+    <section ref={stage} className="bg-team px-4 py-2 text-on-team transition-colors duration-800 wide:px-gutter wide:py-4" aria-label="Scoreboard">
+      <div className="flex items-baseline justify-between gap-4"><h1 className="text-[.95rem] font-semibold wide:text-[1.05rem]">{m.title}</h1>{status}</div>
+      <div className="items-center gap-8 wide:grid wide:grid-cols-2">
+        <div>
+          <div className="flex items-end justify-between gap-4">{total}<span className="pb-[.4rem] text-right leading-tight whitespace-nowrap"><b className={big}>{m.score.overs}</b> overs<br /><b className={big}>{m.score.runRate.toFixed(2)}</b> run rate</span></div>
+          <p className="font-semibold">{chasing ? <><b className={big}>{need}</b> needed from <b className={big}>{left}</b> balls, {((need * 6) / Math.max(1, left)).toFixed(2)} an over</> : text}</p>
+        </div>
+        <div className="mt-2">{strip}</div>
+      </div>
+      {news}
+    </section>
+  );
+
+  const box = 'rounded-[16px] bg-page p-4';
   return (
-    <section className="bg-team text-on-team transition-colors duration-800 wide:grid wide:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] wide:items-center wide:gap-8 wide:px-gutter wide:py-5" aria-label="Scoreboard">
-      <div className={`px-4 wide:p-0 ${compact ? 'pt-2 pb-[.3rem]' : 'pt-[.9rem] pb-2'}`}>
-        <div className="flex items-baseline justify-between gap-4">
-          <h1 className="text-[.95rem] font-semibold wide:text-[1.05rem]">{m.title}</h1>
-          <span className={`text-right text-[.9rem] font-semibold ${connection === 'live' ? 'before:mr-[6px] before:inline-block before:size-[9px] before:animate-beat before:rounded-full before:bg-current' : ''}`} role="status">{connection === 'live' && !m.running ? (upcoming ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Paused') : connection === 'live' && delayed ? 'Updates from the ground are delayed' : STATUS[connection]}</span>
+    <section className="bg-team px-2 py-3 transition-colors duration-800 wide:px-gutter wide:py-7" aria-label="Scoreboard">
+      <div className="mx-auto max-w-[940px] rounded-[24px] bg-paper p-2 shadow-[0_18px_60px_rgb(0_0_0/.22)] wide:p-5">
+        <div ref={stage} className="relative overflow-hidden rounded-[18px] bg-night pt-12 text-white wide:pt-4">
+          <div className="absolute top-1 right-1 left-4 z-1 flex items-center justify-between gap-4 text-[.9rem]">{status}<span className="flex items-center gap-2 whitespace-nowrap">{live && watching !== null && `${watching.toLocaleString('en-IN')} watching`}<FullButton onClick={onFull} /></span></div>
+          <div className="mx-auto w-full px-2 wide:max-w-[max(420px,62svh)]"><Ground m={m} balls={balls} /></div>
+          {/* The words of the last ball, like a subtitle. The list below has them too, so a screen reader hears them once. */}
+          {caption && <p className="mx-auto my-2 line-clamp-2 min-h-[2.9em] max-w-[72ch] px-3 text-center font-semibold wide:min-h-0" lang={lang} aria-hidden="true">{caption}</p>}
+          <TvBar m={m} balls={balls} />
         </div>
-        {!compact && (
-          <div className="mt-2 flex items-baseline justify-between gap-4 wide:mt-5">
-            <p className="font-display text-[1.35rem]/[1.2] font-bold wide:text-[1.9rem]">{m.battingTeam}{upcoming ? ' bat first' : ''}</p>
-            {connection === 'live' && watching !== null && <span className="text-[.9rem] whitespace-nowrap">{watching.toLocaleString('en-IN')} watching</span>}
+        <div className="mt-2 grid gap-2 wide:mt-4 wide:grid-cols-[1.75fr_1fr] wide:gap-4">
+          <div className={box}>
+            <h1 className="font-semibold text-muted">{m.title}</h1>
+            <div className="mt-1 flex items-start justify-between gap-4">
+              <div><p className="font-display text-[1.25rem]/[1.2] font-bold">{m.battingTeam}{upcoming ? ' bat first' : ''}</p>{total}<p className="mt-1">{m.score.overs} overs of {m.oversLimit}</p></div>
+              <p className="text-right leading-snug">
+                <span className="text-muted">{chasing ? 'Required' : 'Run rate'}</span>
+                <b className="block font-display text-[2rem]/[1.1] font-extrabold whitespace-nowrap text-ball tabular-nums wide:text-[2.5rem]">{chasing ? `${need} (${left})` : m.score.runRate.toFixed(2)}</b>
+                {chasing && <span>{((need * 6) / Math.max(1, left)).toFixed(2)} an over</span>}
+              </p>
+            </div>
+            {chasing ? (
+              <>
+                <div className="relative mt-3 mb-[.4rem] h-[12px] rounded-[6px] bg-tint" role="img" aria-label={`${m.score.runs} of ${m.target} runs made, ${allBalls - left} of ${allBalls} balls used`}>
+                  <span className="block h-full rounded-[6px] bg-team transition-[width] duration-500" style={{ width: `${Math.min(100, (m.score.runs / m.target!) * 100)}%` }} />
+                  <i className="absolute -top-[4px] -ml-[2px] h-[20px] w-[4px] rounded-[2px] bg-ball ring-2 ring-white transition-[left] duration-500" style={{ left: `${((allBalls - left) / allBalls) * 100}%` }} />
+                </div>
+                <small className="text-muted">Bar: runs made. Marker: balls used. {m.bowlingTeam} made {m.firstInnings?.runs}/{m.firstInnings?.wickets}.</small>
+              </>
+            ) : <p className="mt-3 font-semibold">{text}</p>}
           </div>
-        )}
-        {!compact && m.innings === 2 && m.firstInnings && <p className="mt-1">{m.bowlingTeam} <b>{m.firstInnings.runs}/{m.firstInnings.wickets}</b> ({m.firstInnings.overs})</p>}
-        <div className="flex items-end justify-between gap-4">
-          <span className={`origin-bottom-left animate-bump font-display leading-[.95] font-extrabold tracking-[-.03em] tabular-nums ${compact ? 'text-[3.4rem]' : 'text-[clamp(5rem,25vw,7.5rem)] wide:text-[clamp(8rem,13vw,11rem)]'}`} key={m.score.runs * 100 + m.score.wickets}>{m.score.runs}<i className="text-[.58em] tracking-normal not-italic">/{m.score.wickets}</i></span>
-          <span className={`text-right whitespace-nowrap wide:text-[1.1rem] ${compact ? 'pb-[.4rem] leading-tight' : 'pb-[.9rem] leading-normal'}`}><b className={rate}>{m.score.overs}</b> overs<br /><b className={rate}>{m.score.runRate.toFixed(2)}</b> run rate</span>
+          {wide ? <div className={box}><LastBalls balls={balls} /></div> : strip}
         </div>
-        {chasing ? (
-          <div>
-            <p className="font-semibold"><b className="font-display text-[1.3rem]/none font-extrabold">{need}</b> needed from <b className="font-display text-[1.3rem]/none font-extrabold">{left}</b> balls, {((need * 6) / Math.max(1, left)).toFixed(2)} an over</p>
-            {!compact && <div className="relative mt-[.35rem] mb-[.3rem] h-[14px] rounded-[7px] bg-on-team/25" role="img" aria-label={`${m.score.runs} of ${m.target} runs made, ${allBalls - left} of ${allBalls} balls used`}>
-              <span className="block h-full rounded-[7px] bg-on-team transition-[width] duration-500" style={{ width: `${Math.min(100, (m.score.runs / m.target!) * 100)}%` }} />
-              <i className="absolute -top-[4px] -ml-[2px] h-[22px] w-[4px] rounded-[2px] bg-ball ring-2 ring-white transition-[left] duration-500" style={{ left: `${((allBalls - left) / allBalls) * 100}%` }} />
-            </div>}
-            <small className="hidden wide:inline">Bar: runs made. Marker: balls used. Target {m.target}.</small>
-          </div>
-        ) : (
-          <p className="font-semibold">{m.result ?? (upcoming ? `Starts when the admin begins it, at ${m.venue}`
-            : m.status === 'innings_break' ? `Innings break. ${m.bowlingTeam} need ${m.target} to win.` : `First innings at ${m.venue}`)}</p>
-        )}
       </div>
-      <div className="flex flex-col px-2 pb-[.8rem] wide:p-0">
-        {!compact && <Ground m={m} balls={balls} />}
-        {over.length > 0 && (
-          // On a phone this sits above the ground, where the bottom tabs cannot cover it.
-          <div className="mt-[.3rem] mb-[.6rem] flex min-h-[52px] w-full max-w-[620px] items-center gap-[.35rem] rounded-[26px] bg-night py-[.4rem] pr-2 pl-[.9rem] text-white max-wide:order-first wide:mx-auto wide:mt-[.6rem] wide:mb-0" aria-label={`Over ${last!.over}`}>
-            <span className="mr-[.2rem] font-semibold whitespace-nowrap">Over {last!.over}</span>
-            <span className="flex min-w-0 flex-wrap gap-[.3rem]">{over.map((b) => <Chip key={b.seq} b={b} className={b === last ? 'animate-land' : ''} />)}</span>
-            <b className="ml-auto px-[.6rem] font-display text-[1.5rem]/none font-extrabold">{over.reduce((t, b) => t + b.runs, 0)}</b>
-          </div>
-        )}
-      </div>
-      <p className="sr-only" aria-live="polite">{last && (last.wicket || last.batRuns >= 4) ? `${describe(last)}. ${last.battingTeam} ${last.score.runs} for ${last.score.wickets}` : ''}</p>
+      {news}
     </section>
   );
 }
