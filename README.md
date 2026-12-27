@@ -37,6 +37,9 @@ Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the admin.
 # Unit and contract tests. The database name must end in _test: it is dropped and recreated.
 TEST_DATABASE_URL=mysql://root:password@127.0.0.1:3306/krikbuzz_test npm test
 
+# Add the two-instance tests (needs Redis)
+TEST_REDIS_URL=redis://127.0.0.1:6379 TEST_DATABASE_URL=mysql://root:password@127.0.0.1:3306/krikbuzz_test npm test
+
 # The contract tests against a deployment
 TEST_BASE_URL=https://your-app npm test
 
