@@ -10,6 +10,7 @@ import { postChat, recentChat } from './chat.ts';
 import { HttpError } from './errors.ts';
 import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toView } from './matches.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
+import { pushKey, subscribeToWickets, unsubscribeFromWickets } from './push.ts';
 import { rateLimit } from './ratelimit.ts';
 
 const parse = <T>(schema: z.ZodType<T>, input: unknown): T => {
@@ -39,6 +40,8 @@ const NewMatch = z.object({
   oversLimit: z.number().int().min(1).max(20).default(20),
   start: z.boolean().default(false),
 });
+const Subscription = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().regex(/^[\w-]{80,100}=*$/), auth: z.string().regex(/^[\w-]{16,40}=*$/) }) });
+const Endpoint = z.object({ endpoint: z.string().max(1000) });
 const Since = z.coerce.number().int().min(0).max(4_000_000_000).default(0);
 
 export function createApp() {
@@ -103,6 +106,17 @@ export function createApp() {
     const b = parse(Ask, req.body);
     if (await rateLimit(`ask:${req.user!.id}`, 15, 60_000)) throw new HttpError(429, 'RATE_LIMITED', 'That is a lot of questions. Try again in a minute.');
     res.json(await askMatch(id(req), b.question));
+  });
+  api.get('/push/key', (_req, res) => { res.json({ key: pushKey() }); });
+  api.post('/matches/:id/alerts', requireAuth, async (req, res) => {
+    const s = parse(Subscription, req.body);
+    await getMatchRow(id(req));
+    await subscribeToWickets(id(req), req.user!.id, s);
+    res.status(201).json({ alerts: true });
+  });
+  api.delete('/matches/:id/alerts', requireAuth, async (req, res) => {
+    await unsubscribeFromWickets(id(req), parse(Endpoint, req.body).endpoint);
+    res.json({ alerts: false });
   });
   api.use(() => { throw new HttpError(404, 'NOT_FOUND', 'No such API route.'); });
   app.use('/api', api);

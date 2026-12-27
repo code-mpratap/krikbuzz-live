@@ -6,6 +6,7 @@ import { seedAdmin } from './auth.ts';
 import { config } from './config.ts';
 import { initDb, pool } from './db.ts';
 import { startHub } from './hub.ts';
+import { initPush, notifyWicket } from './push.ts';
 import { prune, resumeMatches, seedMatches, setHooks, stopMatches } from './matches.ts';
 
 const logError = (what: string) => (e: Error) => console.error(`${what}:`, e.message);
@@ -13,11 +14,15 @@ const logError = (what: string) => (e: Error) => console.error(`${what}:`, e.mes
 await initDb();
 await seedAdmin();
 await seedMatches();
+await initPush();
 
 const server = createServer(createApp());
 const closeHub = startHub(server);
 setHooks({
-  onBall: commentOn,
+  onBall: (ball) => {
+    commentOn(ball);
+    notifyWicket(ball).catch(logError('push'));
+  },
   onInningsEnd: (id, round, innings) => { summarise(id, round, innings).catch(logError('summary')); },
 });
 server.listen(config.port, () => console.log(`Krikbuzz Live on http://localhost:${config.port}`));
