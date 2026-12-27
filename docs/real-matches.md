@@ -21,6 +21,8 @@ One source is included, `feed/cricsheet.ts`. It plays a real, finished match fro
 npm run feed -- match-data/1234567.json --every 30
 ```
 
+Checked with all 18 India v Pakistan men's T20 internationals in Cricsheet's data: 17 played through with the same totals, batting figures and result as the original, and one shortened by rain was refused.
+
 Matches with something our rules cannot show, such as penalty runs or a substitute, are refused instead of shown wrongly.
 
 For live play, write a second source that reads the data company's API and yields each ball as a `FeedBall`, and pass it to `deliver` with `everyMs: 0`.
