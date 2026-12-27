@@ -3,9 +3,11 @@ import { buildScorecard } from '../../shared/cricket.ts';
 import { SHOT_ZONES, SHOTS, situationOf, ZONES } from '../../shared/engine.ts';
 import type { Ball, ExtraType, MatchView, WicketKind } from '../../shared/types.ts';
 import { api } from './api.ts';
+import { errorText, heading, label as labelClass, link, primary, row } from './ui.ts';
 
 const EXTRAS: [ExtraType, string][] = [['wide', 'Wide'], ['noball', 'No-ball'], ['bye', 'Bye'], ['legbye', 'Leg bye']];
 const WICKETS: WicketKind[] = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
+const fields = 'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[.6rem]';
 const blank = { batRuns: 0, extraType: '' as ExtraType | '', extras: 1, kind: '' as WicketKind | '', playerOut: '', fielder: '', nextBatter: '', shot: '', zone: '' };
 
 /** Lets an admin enter a real match ball by ball, and fix the last ball after a review. */
@@ -80,27 +82,27 @@ export function Scorer({ m, balls }: { m: MatchView; balls: Ball[] }) {
     setBusy(false);
   };
   const pick = (label: string, value: string, set: (v: string) => void, options: string[], empty?: string) => (
-    <label>{label}<select value={value} onChange={(e) => set(e.target.value)} required={empty === 'Choose'}>
+    <label className={labelClass}>{label}<select value={value} onChange={(e) => set(e.target.value)} required={empty === 'Choose'}>
       {empty !== undefined && <option value="">{empty}</option>}
       {options.map((o) => <option key={o}>{o}</option>)}
     </select></label>
   );
 
-  if (m.status === 'completed' && !fixing) return <button className="link" onClick={fix}>Correct the last ball</button>;
+  if (m.status === 'completed' && !fixing) return <button className={link} onClick={fix}>Correct the last ball</button>;
   return (
-    <form className="scorer" onSubmit={submit} aria-label="Score this match">
-      <h2>{fixing ? `Correct ball ${last!.over - 1}.${last!.ballInOver}` : 'Enter the next ball'}</h2>
-      <div className="thirds">
+    <form className="mt-3 grid gap-3 rounded-[20px] bg-paper p-4 text-left" onSubmit={submit} aria-label="Score this match">
+      <h2 className={heading}>{fixing ? `Correct ball ${last!.over - 1}.${last!.ballInOver}` : 'Enter the next ball'}</h2>
+      <div className={fields}>
         {pick('On strike', who.batter, (batter) => setWho((w) => ({ ...w, batter, nonStriker: batter === w.nonStriker ? w.batter : w.nonStriker })), batting.players.filter((p) => !out.has(p)))}
         {pick('Other end', who.nonStriker, (nonStriker) => setWho((w) => ({ ...w, nonStriker, batter: nonStriker === w.batter ? w.nonStriker : w.batter })), batting.players.filter((p) => !out.has(p)))}
         {pick('Bowler', who.bowler, (bowler) => setWho((w) => ({ ...w, bowler })), bowling.players.filter((p) => !overEnded || p !== last!.bowler), 'Choose')}
       </div>
-      <div className="runs-row" role="group" aria-label="Runs off the bat">
-        {[0, 1, 2, 3, 4, 5, 6].map((n) => <button type="button" key={n} aria-pressed={batRuns === n} disabled={onlyExtras || (!!f.kind && f.kind !== 'run out')} onClick={() => setF((x) => ({ ...x, batRuns: n }))}>{n}</button>)}
+      <div className="grid grid-cols-7 gap-[.35rem]" role="group" aria-label="Runs off the bat">
+        {[0, 1, 2, 3, 4, 5, 6].map((n) => <button type="button" key={n} className="min-h-[56px] rounded-[14px] bg-tint font-display text-[1.6rem]/none font-extrabold inset-ring-night hover:not-disabled:inset-ring-3 disabled:opacity-45 aria-pressed:bg-night aria-pressed:text-white" aria-pressed={batRuns === n} disabled={onlyExtras || (!!f.kind && f.kind !== 'run out')} onClick={() => setF((x) => ({ ...x, batRuns: n }))}>{n}</button>)}
       </div>
-      <div className="thirds">
-        <label>Extras<select value={f.extraType} onChange={(e) => setF((x) => ({ ...x, extraType: e.target.value as ExtraType | '' }))}><option value="">None</option>{EXTRAS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        {f.extraType && <label>Extra runs<input type="number" min={1} max={7} value={f.extras} onChange={(e) => setF((x) => ({ ...x, extras: Number(e.target.value) }))} required /></label>}
+      <div className={fields}>
+        <label className={labelClass}>Extras<select value={f.extraType} onChange={(e) => setF((x) => ({ ...x, extraType: e.target.value as ExtraType | '' }))}><option value="">None</option>{EXTRAS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        {f.extraType && <label className={labelClass}>Extra runs<input type="number" min={1} max={7} value={f.extras} onChange={(e) => setF((x) => ({ ...x, extras: Number(e.target.value) }))} required /></label>}
         {pick('Wicket', f.kind, (kind) => setF((x) => ({ ...x, kind: kind as WicketKind | '' })), WICKETS, 'None')}
         {f.kind === 'run out' && pick('Who is out', f.playerOut || who.batter, (playerOut) => setF((x) => ({ ...x, playerOut })), [who.batter, who.nonStriker])}
         {['caught', 'stumped', 'run out'].includes(f.kind) && pick('Fielder', f.fielder, (fielder) => setF((x) => ({ ...x, fielder })), bowling.players, 'Choose')}
@@ -108,10 +110,10 @@ export function Scorer({ m, balls }: { m: MatchView; balls: Ball[] }) {
         {pick('How (optional)', shot, (shot) => setF((x) => ({ ...x, shot })), shots, 'Not given')}
         {pick('Where (optional)', zone, (zone) => setF((x) => ({ ...x, zone })), zones, zones.length === 1 ? undefined : 'Not given')}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="row">
-        <button className="button" disabled={busy}>{busy ? 'Saving' : fixing ? 'Save correction' : 'Save ball'}</button>
-        {fixing ? <button type="button" className="link" onClick={cancel}>Cancel</button> : last && <button type="button" className="link" onClick={fix}>Correct the last ball</button>}
+      {error && <p className={errorText} role="alert">{error}</p>}
+      <div className={row}>
+        <button className={primary} disabled={busy}>{busy ? 'Saving' : fixing ? 'Save correction' : 'Save ball'}</button>
+        {fixing ? <button type="button" className={link} onClick={cancel}>Cancel</button> : last && <button type="button" className={link} onClick={fix}>Correct the last ball</button>}
       </div>
     </form>
   );

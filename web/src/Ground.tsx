@@ -12,6 +12,8 @@ const AIM: Record<string, [number, number]> = {
 };
 const FIELDERS: [number, number][] = [[200, 92], [64, 122], [88, 196], [152, 214], [118, 74], [338, 128], [306, 196], [250, 218], [286, 74], [140, 262]];
 
+const STUMPS: [number, string][] = [[196, '[--r:-75deg] [--x:-14px]'], [200, '[--r:25deg] [--x:2px]'], [204, '[--r:80deg] [--x:15px]']];
+
 /** Where the ball ends up: a share of the distance from the bat to the rope in the direction of its zone. */
 function landing(b: Ball) {
   const [dx, dy] = AIM[b.zone] ?? [0, 1];
@@ -59,17 +61,19 @@ export function Ground({ m, balls }: { m: MatchView; balls: Ball[] }) {
   const fielding = kitOf(m, m.bowlingTeam).color;
   const tone = event === 'out' ? '#fff' : event ? '#ffe14d' : '#fff';
 
+  const roar = event && fresh && event !== 'out' ? 'animate-roar' : '';
+
   return (
-    <div className="ground">
-      <svg viewBox="0 0 400 310" role="img" aria-label={last ? `${last.zone ? `Last ball went towards ${last.zone}. ` : ''}${balls.filter((b) => b.innings === m.innings && b.batRuns >= 4).length} boundaries this innings.` : 'The ground, before play'}>
+    <div className="relative mx-auto w-full max-w-[620px] overflow-x-clip">
+      <svg className="block w-full overflow-visible" viewBox="0 0 400 310" role="img" aria-label={last ? `${last.zone ? `Last ball went towards ${last.zone}. ` : ''}${balls.filter((b) => b.innings === m.innings && b.batRuns >= 4).length} boundaries this innings.` : 'The ground, before play'}>
         <defs>
           <clipPath id="oval"><ellipse cx={OVAL.x} cy={OVAL.y} rx={OVAL.rx} ry={OVAL.ry} /></clipPath>
         </defs>
-        <g key={event && fresh ? `roar${last!.seq}` : 'still'} className={event && fresh && event !== 'out' ? 'crowd roar' : 'crowd'}>
+        <g key={event && fresh ? `roar${last!.seq}` : 'still'} className="fill-none stroke-4 [stroke-dasharray:.1_6] [stroke-linecap:round]">
           <ellipse cx="200" cy="155" rx="195" ry="147" fill="#1a2350" />
-          <ellipse cx="200" cy="155" rx="190" ry="141" stroke={batting} />
-          <ellipse cx="200" cy="155" rx="185" ry="135" stroke="#fff" />
-          <ellipse cx="200" cy="155" rx="180" ry="129" stroke={fielding} />
+          <ellipse cx="200" cy="155" rx="190" ry="141" stroke={batting} className={roar} />
+          <ellipse cx="200" cy="155" rx="185" ry="135" stroke="#fff" className={roar && `${roar} [animation-delay:.95s]`} />
+          <ellipse cx="200" cy="155" rx="180" ry="129" stroke={fielding} className={roar} />
         </g>
         <g clipPath="url(#oval)">
           <rect width="400" height="310" fill="#1f9a50" />
@@ -84,8 +88,8 @@ export function Ground({ m, balls }: { m: MatchView; balls: Ball[] }) {
         <circle cx="191" cy="206" r="5" fill={fielding} stroke="#fff" strokeWidth="1.5" />
         <circle cx="209" cy="198" r="5" fill={batting} stroke="#fff" strokeWidth="1.5" />
         <circle cx="207" cy="122" r="5.5" fill={batting} stroke="#fff" strokeWidth="2" />
-        <g key={`s${last?.seq}`} className={event === 'out' && fresh ? 'stumps hit' : 'stumps'}>
-          <path d="M196 105v11" /><path d="M200 105v11" /><path d="M204 105v11" />
+        <g key={`s${last?.seq}`} className="stroke-white stroke-[2.2] [stroke-linecap:round]">
+          {STUMPS.map(([x, flight]) => <path key={x} d={`M${x} 105v11`} className={`origin-bottom [transform-box:fill-box] ${event === 'out' && fresh ? `animate-fly ${flight}` : ''}`} />)}
         </g>
         {last && end && (
           <g key={last.seq}>
@@ -95,9 +99,9 @@ export function Ground({ m, balls }: { m: MatchView; balls: Ball[] }) {
         )}
       </svg>
       {event && fresh && (
-        <div key={last!.seq} className={`shout ${event}`} aria-hidden="true">
-          <strong>{event === 'six' ? 'Six!' : event === 'four' ? 'Four!' : 'Out!'}</strong>
-          <span>{event === 'out' ? `${last!.wicket!.playerOut}, ${last!.wicket!.kind}` : last!.batter}</span>
+        <div key={last!.seq} className="pointer-events-none absolute inset-0 grid animate-shout place-content-center text-center opacity-0 motion-reduce:hidden" aria-hidden="true">
+          <strong className={`font-display text-[clamp(5rem,26vw,9rem)]/[.8] font-extrabold tracking-[-.03em] [paint-order:stroke_fill] [-webkit-text-stroke-width:10px] wide:text-[9rem] ${event === 'six' ? 'text-six' : 'text-white'} ${event === 'out' ? '[-webkit-text-stroke-color:var(--color-ball)]' : '[-webkit-text-stroke-color:var(--color-night)]'}`}>{event === 'six' ? 'Six!' : event === 'four' ? 'Four!' : 'Out!'}</strong>
+          <span className={`mt-4 justify-self-center rounded-[20px] px-[.9rem] py-[.1rem] font-bold text-white ${event === 'out' ? 'bg-ball' : 'bg-night'}`}>{event === 'out' ? `${last!.wicket!.playerOut}, ${last!.wicket!.kind}` : last!.batter}</span>
         </div>
       )}
     </div>

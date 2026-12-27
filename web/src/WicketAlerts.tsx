@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Session } from './api.ts';
+import { errorText, quiet } from './ui.ts';
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const bytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -50,9 +51,9 @@ export function WicketAlerts({ id, session, needLogin }: { id: string; session: 
     setBusy(false);
   };
   return (
-    <div className="alerts">
-      <button className="button quiet" aria-pressed={on} disabled={busy} onClick={toggle}>{on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>
-      {error && <p className="error" role="alert">{error}</p>}
+    <div className="px-4 py-3">
+      <button className={quiet(on)} aria-pressed={on} disabled={busy} onClick={toggle}>{on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>
+      {error && <p className={errorText} role="alert">{error}</p>}
     </div>
   );
 }
