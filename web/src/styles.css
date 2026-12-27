@@ -125,7 +125,8 @@ small { font-size: .82rem; }
 .feed .wicket .chip { background: #fff; color: var(--ball); }
 .feed .four p, .feed .six p, .feed .wicket p { font-weight: 600; }
 section > .button { margin: 1rem; }
-.admin { padding: .75rem 1rem; }
+.admin, .alerts { padding: .75rem 1rem; }
+.button[aria-pressed='true'] { background: var(--six); color: var(--ink); box-shadow: none; }
 .state .admin { padding: 0; }
 .summary { background: var(--night); color: #fff; padding: 1rem; }
 .summary ul { list-style: disc; padding-left: 1.2rem; margin-top: .5rem; }

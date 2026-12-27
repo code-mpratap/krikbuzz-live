@@ -26,3 +26,20 @@ self.addEventListener('fetch', (e) => {
     }
   })());
 });
+
+self.addEventListener('push', (e) => {
+  const n = e.data?.json() ?? { title: 'Wicket!', body: '', matchId: 'demo' };
+  // Same tag per match: a new wicket replaces the old notice instead of piling up.
+  e.waitUntil(self.registration.showNotification(n.title, {
+    body: n.body, tag: `wicket-${n.matchId}`, renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: `/?match=${encodeURIComponent(n.matchId)}` },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { url } = e.notification.data;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (open) => {
+    if (!open.length) return self.clients.openWindow(url);
+    const client = await open[0].focus();
+    return client.navigate(url).catch(() => self.clients.openWindow(url));
+  }));
+});

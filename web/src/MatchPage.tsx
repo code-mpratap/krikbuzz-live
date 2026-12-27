@@ -5,6 +5,7 @@ import { api, type Session } from './api.ts';
 import { Ground } from './Ground.tsx';
 import { Ask, Chat, Predict } from './Panels.tsx';
 import { kitOf, shortOf } from './teams.ts';
+import { WicketAlerts } from './WicketAlerts.tsx';
 import { useMatch, type Connection, type MatchData } from './useMatch.ts';
 
 const TABS = ['Live', 'Scorecard', 'Predict', 'Chat', 'Ask'] as const;
@@ -26,7 +27,7 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
   if (error) return <main className="page"><div className="state" role="alert"><h2>We could not load this match</h2><p>{error}</p><button className="button" onClick={retry}>Try again</button></div></main>;
   if (!m) return <main className="page" aria-busy="true"><p className="sr">Loading match</p><div className="skeleton tall" /><div className="skeleton" /><div className="skeleton" /></main>;
 
-  const main = tab === 'Scorecard' ? <Scorecard data={data} /> : <Feed data={data} session={session} onStarted={onStarted} />;
+  const main = tab === 'Scorecard' ? <Scorecard data={data} /> : <><WicketAlerts id={id} session={session} needLogin={needLogin} /><Feed data={data} session={session} onStarted={onStarted} /></>;
   const side = { Predict: <Predict data={data} id={id} session={session} needLogin={needLogin} />, Chat: <Chat data={data} id={id} session={session} needLogin={needLogin} />, Ask: <Ask id={id} session={session} needLogin={needLogin} /> };
   const tabs = (list: readonly Tab[], label: string, current: Tab) => (
     <nav className="tabs" aria-label={label}>
