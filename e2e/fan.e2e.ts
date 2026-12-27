@@ -236,8 +236,10 @@ test('the ground follows a fan down the page, can be moved, and leads back up', 
   await expect.poll(async () => { await down(); return mini.count(); }, { timeout: 40_000 }).toBe(1);
   const size = page.viewportSize()!;
   const frame = mini.locator('..');
+  // It starts at the right edge, once it has finished growing.
+  await expect.poll(async () => { const b = (await frame.boundingBox())!; return b.x + b.width; }).toBeGreaterThan(size.width - 50);
+  await frame.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   const start = (await frame.boundingBox())!;
-  expect(start.x + start.width).toBeGreaterThan(size.width - 50); // It starts at the right edge.
 
   // Dragged far past the top left corner, it stops at the edge, and that was not a click.
   await page.mouse.move(start.x + 40, start.y + 40);
