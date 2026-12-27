@@ -12,6 +12,7 @@ export const config = {
   jwtSecret: env.JWT_SECRET || randomBytes(32).toString('hex'),
   adminEmail: env.ADMIN_EMAIL?.trim().toLowerCase() || null,
   adminPassword: env.ADMIN_PASSWORD || null,
+  metricsToken: env.METRICS_TOKEN || null,
   ballIntervalMs: Math.max(200, Number(env.BALL_INTERVAL_MS ?? 2500)),
   ballRetentionHours: Number(env.BALL_RETENTION_HOURS ?? 6),
 };

@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ball } from '../shared/types.ts';
 import { subscribe } from './bus.ts';
+import { connectedFans, recordBallGap } from './metrics.ts';
 import { ballsSince, getMatchRow, toView } from './matches.ts';
 
 const PAGE = 500;
@@ -59,6 +60,7 @@ async function replay(f: Fan) {
 function onBall(ball: Ball, json: string) {
   const mem = recent.get(ball.matchId) ?? [];
   if (mem.length && ball.seq !== mem[mem.length - 1].seq + 1) mem.length = 0;
+  if (mem.length) recordBallGap(ball.ts - mem[mem.length - 1].ts);
   const { match: _live, ...stored } = ball as Ball & { match?: unknown };
   mem.push(stored);
   if (mem.length > RECENT) mem.shift();
@@ -89,9 +91,10 @@ export function startHub(server: Server) {
         const fan: Fan = { ws, matchId: m.id, alive: true, last, replaying: false, seen: 0 };
         const room = rooms.get(m.id) ?? new Set<Fan>();
         rooms.set(m.id, room.add(fan));
+        connectedFans.set({ match: m.id }, room.size);
         ws.on('pong', () => { fan.alive = true; });
         ws.on('error', () => {});
-        ws.on('close', () => room.delete(fan));
+        ws.on('close', () => { room.delete(fan); connectedFans.set({ match: m.id }, room.size); });
         if (last === null) send(fan, JSON.stringify({ type: 'snapshot', match: toView(m) }));
         else void replay(fan);
       });

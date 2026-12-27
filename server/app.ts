@@ -10,6 +10,7 @@ import { postChat, recentChat } from './chat.ts';
 import { HttpError } from './errors.ts';
 import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toView } from './matches.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
+import { metricsPage } from './metrics.ts';
 import { pushKey, subscribeToWickets, unsubscribeFromWickets } from './push.ts';
 import { rateLimit } from './ratelimit.ts';
 
@@ -120,6 +121,7 @@ export function createApp() {
   });
   api.use(() => { throw new HttpError(404, 'NOT_FOUND', 'No such API route.'); });
   app.use('/api', api);
+  app.get('/metrics', metricsPage);
 
   const web = path.resolve('dist/web');
   if (existsSync(web)) {
