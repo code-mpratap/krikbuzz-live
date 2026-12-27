@@ -14,7 +14,7 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 - **Chat:** real time, 5 messages per 10 seconds, abuse blocked by a word list plus an AI check.
 - **Admin:** create a match from the eight squads or a new team, pick each playing XI, then start, pause and resume it.
 - **AI:** commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
-- **Extras:** installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
+- **Extras:** push notifications for wickets, an installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
 
 ## Run it
 
@@ -60,6 +60,7 @@ The `Dockerfile` builds one service that serves the web app, API and WebSocket. 
 - `GET /api/matches/:id/leaderboard`
 - `GET` and `POST /api/matches/:id/chat` `{text}`
 - `POST /api/matches/:id/ask` `{question}`
+- `GET /api/push/key`, `POST` and `DELETE /api/matches/:id/alerts` (wicket notifications)
 - `POST /api/matches` `{teams, venue, oversLimit, start}` (admin): `teams` is two of `{name, short, players}` with 11 players each
 - `POST /api/matches/:id/simulate` and `POST /api/matches/:id/pause` (admin)
 - `WS /ws?matchId=<id>&since=<seq>`
