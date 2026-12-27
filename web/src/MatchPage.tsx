@@ -12,6 +12,8 @@ import { FullButton, FullGround } from './FullGround.tsx';
 import { MiniGround } from './MiniGround.tsx';
 import { Chip, describe, Graphs, LastBalls, LiveTables, OverBand, Overs, Scorecard, Squads, TvBar } from './MatchSections.tsx';
 import { Player as BestPlayer, roundsOf, useResults } from './Result.tsx';
+import { PlayerCard } from './PlayerCard.tsx';
+import { OpenPlayer } from './PlayerLink.tsx';
 import { kitOf, shortOf } from './teams.ts';
 import { errorText, frame, heading, panel, primary, quiet, state, stateTitle } from './ui.ts';
 import { WicketAlerts } from './WicketAlerts.tsx';
@@ -36,6 +38,7 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).get('tab') === 'scorecard' ? 'Scorecard' : 'Live'));
   const wide = useWide();
   const [full, setFull] = useState(false);
+  const [player, setPlayer] = useState<string | null>(null);
   const [stage, setStage] = useState<HTMLElement | null>(null);
   // The part above the tabs is taller on Live. So on a change, the page moves with the tabs, and they stay under the finger.
   const viewTabs = useRef<HTMLElement>(null);
@@ -83,10 +86,12 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
   const colours = { '--team': kit.color, '--on-team': kit.on } as CSSProperties;
   const lastChat = data.chat.at(-1);
   return (
+    <OpenPlayer value={setPlayer}>
     <main className="pb-24 wide:pb-12" style={colours}>
       <Scoreboard m={m} balls={data.balls} connection={connection} heardAt={data.heardAt} watching={data.watching} compact={view !== 'Live' || (!wide && tab !== 'Match')} wide={wide} caption={caption} lang={lang} stage={setStage} onFull={() => setFull(true)} />
       <MiniGround m={m} balls={data.balls} stage={stage} onOpen={() => { setTab('Match'); setView('Live'); toTop(); }} onFull={() => setFull(true)} />
       {full && <FullGround m={m} balls={data.balls} caption={caption} lang={lang} style={colours} onClose={() => setFull(false)} />}
+      {player && <PlayerCard m={m} balls={data.balls} name={player} onClose={() => setPlayer(null)} />}
       {(wide || tab === 'Match') && views}
       {wide ? (
         <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(330px,1fr)] items-start gap-6 px-gutter py-5">
@@ -104,6 +109,7 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
         </>
       )}
     </main>
+    </OpenPlayer>
   );
 }
 

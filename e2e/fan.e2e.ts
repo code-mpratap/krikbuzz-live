@@ -295,3 +295,27 @@ test('the match page never scrolls sideways, at any width', async ({ page }) => 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${width} wide` }).toBeLessThanOrEqual(0);
   }
 });
+
+test('a click on a player opens their card, from the squads and the scorecard', async ({ page }) => {
+  await open(page);
+  const views = page.getByRole('navigation', { name: 'Match', exact: true }), card = page.getByRole('dialog');
+  await views.getByRole('button', { name: 'Squads' }).click();
+  const row = page.getByRole('region', { name: 'Squads' }).getByRole('listitem').first();
+  const name = await row.getByRole('button').innerText();
+  // Anywhere in the row will do, not only the name.
+  const size = (await row.boundingBox())!;
+  await row.click({ position: { x: size.width - 8, y: size.height - 8 } });
+  await expect(card.getByRole('heading', { name })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+
+  await views.getByRole('button', { name: 'Scorecard' }).click();
+  const batter = page.getByRole('region', { name: 'Scorecard' }).getByRole('table').first().getByRole('row').nth(1);
+  const who = await batter.getByRole('button').innerText();
+  const wide = (await batter.boundingBox())!.width;
+  await batter.click({ position: { x: wide - 12, y: 20 } });
+  await expect(card.getByRole('heading', { name: who })).toBeVisible();
+  await expect(card.getByRole('region', { name: 'Batting' })).toBeVisible();
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toHaveCount(0);
+});

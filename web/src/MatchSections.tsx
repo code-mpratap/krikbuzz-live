@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties } from 'react';
 import { buildScorecard, oversText, runRate, type BowlingLine, type InningsCard } from '../../shared/cricket.ts';
 import type { Lang } from '../../shared/commentary.ts';
 import type { Ball, MatchView } from '../../shared/types.ts';
+import { PlayerLink } from './PlayerLink.tsx';
 import { kitOf, shortOf } from './teams.ts';
 import { band, frame, heading, panel, state, stateTitle } from './ui.ts';
 
@@ -44,7 +45,7 @@ function BowlTable({ lines, balls, innings, now }: { lines: BowlingLine[]; balls
   return (
     <table className={TABLE}>
       <thead><tr><th scope="col">Bowler</th><th scope="col"><abbr title="Overs">O</abbr></th><th scope="col"><abbr title="Maidens">M</abbr></th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th><th scope="col"><abbr title="Economy">Econ</abbr></th></tr></thead>
-      <tbody>{lines.map((b) => <tr key={b.name}><th scope="row">{b.name}{b.name === now && ' *'}</th><td>{oversText(b.legal)}</td><td>{maidens(balls, innings, b.name)}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{b.legal ? ((b.runs * 6) / b.legal).toFixed(1) : '-'}</td></tr>)}</tbody>
+      <tbody>{lines.map((b) => <tr key={b.name} className="relative"><th scope="row"><PlayerLink name={b.name} row />{b.name === now && ' *'}</th><td>{oversText(b.legal)}</td><td>{maidens(balls, innings, b.name)}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{b.legal ? ((b.runs * 6) / b.legal).toFixed(1) : '-'}</td></tr>)}</tbody>
     </table>
   );
 }
@@ -127,7 +128,7 @@ export function LiveTables({ m, balls, narrow = false }: { m: MatchView; balls: 
         <div className="px-4 pt-2">
           <table className={TABLE}>
             <BatHead />
-            <tbody>{batters.map((b, i) => <tr key={b.name}><th scope="row">{b.name}{!i && <span title="On strike"> *</span>}</th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls)}</td></tr>)}</tbody>
+            <tbody>{batters.map((b, i) => <tr key={b.name} className="relative"><th scope="row"><PlayerLink name={b.name} row />{!i && <span title="On strike"> *</span>}</th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls)}</td></tr>)}</tbody>
           </table>
           <BowlTable lines={bowlers} balls={inn} innings={m.innings} now={m.bowler} />
         </div>
@@ -178,10 +179,10 @@ export function Scorecard({ m, balls }: { m: MatchView; balls: Ball[] }) {
             <h2 className={`${heading} ${band} mb-[.4rem] flex justify-between gap-4 max-wide:block wide:border-b-5`} style={{ '--team': kitOf(m, c.team).color, '--on-team': kitOf(m, c.team).on, borderColor: kitOf(m, c.team).color } as CSSProperties}>{c.team} <span className="max-wide:block max-wide:text-[2.4rem]/none">{c.runs}/{c.wickets} ({oversText(c.legal)})</span></h2>
             <table className={TABLE}>
               <BatHead />
-              <tbody>{c.batting.map((b) => <tr key={b.name}><th scope="row">{b.name}<small className="block font-normal text-muted">{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls)}</td></tr>)}</tbody>
+              <tbody>{c.batting.map((b) => <tr key={b.name} className="relative"><th scope="row"><PlayerLink name={b.name} row /><small className="block font-normal text-muted">{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls)}</td></tr>)}</tbody>
             </table>
             <p><b>Extras {c.extras}</b>{extras.length > 0 && <span className="text-muted"> ({extras.map(([k, n]) => count(n, words[k])).join(', ')})</span>}</p>
-            {waiting.length > 0 && <p className="mt-1"><b>{c.innings === m.innings && m.status === 'live' ? 'Yet to bat' : 'Did not bat'}</b> <span className="text-muted">{waiting.join(', ')}</span></p>}
+            {waiting.length > 0 && <p className="mt-1"><b>{c.innings === m.innings && m.status === 'live' ? 'Yet to bat' : 'Did not bat'}</b> <span className="text-muted">{waiting.map((p, i) => <span key={p}>{i > 0 && ', '}<PlayerLink name={p} /></span>)}</span></p>}
             {falls.length > 0 && <p className="mt-1"><b>Fall of wickets</b> <span className="text-muted">{falls.map((b) => `${b.score.runs}/${b.score.wickets} (${b.wicket!.playerOut}, ${at(b)})`).join(', ')}</span></p>}
             <div className="mt-3"><BowlTable lines={c.bowling} balls={balls} innings={c.innings} /></div>
           </article>
@@ -225,7 +226,7 @@ export function Squads({ m, balls }: { m: MatchView; balls: Ball[] }) {
             <h2 className={`${band} mb-2 font-display text-[1.25rem]/[1.2] font-extrabold wide:border-b-5`} style={{ '--team': kitOf(m, t.name).color, '--on-team': kitOf(m, t.name).on, borderColor: kitOf(m, t.name).color } as CSSProperties}>{t.name}</h2>
             <ol>{t.players.map((p) => {
               const b = bat?.batting.find((x) => x.name === p), w = bowl?.bowling.find((x) => x.name === p);
-              return <li key={p} className="border-b border-line py-[.45rem] last:border-0"><b className="font-semibold">{p}</b><small className="block text-muted">{[b && `${b.runs} (${b.balls})`, w && `${w.wickets}/${w.runs}`].filter(Boolean).join(', ') || 'Playing XI'}</small></li>;
+              return <li key={p} className="relative border-b border-line py-[.45rem] last:border-0"><b className="font-semibold"><PlayerLink name={p} row /></b><small className="block text-muted">{[b && `${b.runs} (${b.balls})`, w && `${w.wickets}/${w.runs}`].filter(Boolean).join(', ') || 'Playing XI'}</small></li>;
             })}</ol>
           </article>
         );

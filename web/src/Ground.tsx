@@ -3,9 +3,9 @@ import type { Ball, MatchView } from '../../shared/types.ts';
 import { kitOf } from './teams.ts';
 
 // The batter stands at the top of the pitch facing down the screen, so a right-hander's off side is on the left.
-const BAT = { x: 200, y: 122 };
+export const BAT = { x: 200, y: 122 };
 const BOWL = { x: 200, y: 196 };
-const OVAL = { x: 200, y: 155, rx: 172, ry: 122 };
+export const OVAL = { x: 200, y: 155, rx: 172, ry: 122 };
 const AIM: Record<string, [number, number]> = {
   point: [-1, -0.05], cover: [-1, 0.42], 'mid-off': [-0.42, 1], 'long-off': [-0.62, 1], 'third man': [-0.75, -0.8],
   'square leg': [1, -0.05], midwicket: [1, 0.42], 'mid-on': [0.42, 1], 'long-on': [0.62, 1], 'fine leg': [0.75, -0.8],
@@ -19,7 +19,7 @@ const FIELDING_MS = 2300;
 const STUMPS: [number, string][] = [[196, '[--r:-75deg] [--x:-14px]'], [200, '[--r:25deg] [--x:2px]'], [204, '[--r:80deg] [--x:15px]']];
 
 /** Where the ball ends up: a share of the distance from the bat to the rope in the direction of its zone. */
-function landing(b: Ball) {
+export function landing(b: Ball) {
   const [dx, dy] = AIM[b.zone] ?? [0, 1];
   const px = BAT.x - OVAL.x, py = BAT.y - OVAL.y;
   const A = (dx / OVAL.rx) ** 2 + (dy / OVAL.ry) ** 2;
