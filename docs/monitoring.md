@@ -30,7 +30,7 @@ Another app server only helps when the app itself is full. Check these before ad
 
 The app asks MySQL and Redis for these numbers itself, so nothing extra has to run. It cannot see their CPU or disk: read those on the host's own page.
 
-Delivery time ends when the ball leaves the server. The time over the fan's own internet is not in it.
+Delivery time ends when the ball leaves the server. The time over the fan's own internet is not in it. It reads a little high, because the server hears that a ball has left after it really has: with 2,000 fans on a laptop it averaged 126 ms, while half the fans had the ball within 37 ms.
 
 ## Notes on the numbers
 
