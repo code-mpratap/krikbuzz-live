@@ -34,6 +34,30 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 | Wicket notifications, installable app with offline scorecard, voice questions | Done, not yet tested on the live link |
 | Several servers behind a load balancer | Done, tested in CI. The live link runs one server |
 
+## AI usage log
+
+I used an AI coding assistant for the code, tests and docs. I decided what to build, used the app as it grew, and sent back what was wrong or missing.
+
+**What I decided**
+
+- MySQL instead of Postgres, because I know it well and the data is relational.
+- Admins create matches and pick each playing XI, instead of a fixed list of matches.
+- Commentary in English and Hindi, and the words must name the same part of the ground the drawing shows.
+- Real matches can be scored by hand or sent by a data feed, not only simulated.
+- Separate pages for visitors, fans and admins, with access by role.
+- Tailwind instead of the plain CSS the first version used.
+- Finding the real maximum load instead of stopping at 50 fans.
+
+**What I caught**
+
+- A dialog stayed open after pressing Back.
+- Logging in as a fan in one tab replaced the admin in another. Each tab now keeps its own login.
+- Monitoring covered the app but not memory, API speed, MySQL or Redis, so it could not say whether another server would help. Now it does.
+
+**AI inside the app**
+
+Groq, with Gemini as the backup, writes English commentary lines and innings summaries, understands questions and helps moderate chat. Scores and statistics come from MySQL, never from the model. [How that is enforced](docs/ai-guardrails.md).
+
 ## Run it
 
 You need Node 20+ and MySQL 8.
