@@ -47,6 +47,10 @@ TEST_BASE_URL=https://your-app npm test
 
 # Load test with k6: delay, missed balls and a mass reconnect, with pass/fail limits
 k6 run -e URL=https://your-app -e FANS=50 loadtest/fans.js
+
+# Never against a live app in use: add fans until it breaks, and a long run that watches memory
+k6 run loadtest/breakpoint.js
+k6 run -e HOLD=600 -e FANS=500 -e METRICS_TOKEN=... loadtest/soak.js
 ```
 
 ## Deploy

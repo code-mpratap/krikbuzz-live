@@ -16,6 +16,8 @@
 
 Delivery is not what fails first. The gap between balls is: when everyone returns together, one Node process handles thousands of handshakes, each with database reads, and the next ball waits its turn. At 5,000 fans that process filled its CPU core. Reading the match from memory during a handshake is the next thing to try.
 
+**Breakpoint.** `loadtest/breakpoint.js` keeps adding fans in a single run until a rule breaks. With about 30 joining each second and nobody leaving, 8,000 fans were fine, and the next run broke at about 11,900: 3.2 seconds between two balls. One run each, so take it as a rough figure. The safe number stays 2,000, because a real crowd can lose its network and return all at once.
+
 One of the failed runs at 2,500 was a fan who appeared to skip two balls. k6 discards messages that arrive before it marks a connection open, which fits. A separate check with the `ws` library made 20,000 reconnects with no skipped ball.
 
 ## Two instances
