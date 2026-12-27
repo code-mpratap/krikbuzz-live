@@ -4,5 +4,6 @@ dist
 .git
 monitoring
 scaling
+e2e
 notes
 match-data

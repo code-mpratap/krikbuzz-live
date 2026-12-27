@@ -45,6 +45,11 @@ TEST_REDIS_URL=redis://127.0.0.1:6379 TEST_DATABASE_URL=mysql://root:password@12
 # The contract tests against a deployment
 TEST_BASE_URL=https://your-app npm test
 
+# In a real browser: sign up, predict, chat between two fans, lose the network (needs a build)
+npx playwright install chromium
+TEST_DATABASE_URL=mysql://root:password@127.0.0.1:3306/krikbuzz_e2e npm run e2e
+E2E_URL=https://your-app npm run e2e
+
 # Load test with k6: delay, missed balls and a mass reconnect, with pass/fail limits
 k6 run -e URL=https://your-app -e FANS=50 loadtest/fans.js
 
