@@ -42,6 +42,9 @@ export interface InningsState {
   /** Deliveries bowled in the current over, extras included. 0 means the over has not started. */
   delivered: number;
   overRuns: number;
+  /** Real matches only: who has batted, and who is out. */
+  batted?: string[];
+  dismissed?: string[];
 }
 
 export interface MatchState {
@@ -55,6 +58,10 @@ export interface MatchState {
   firstInnings: { runs: number; wickets: number; legal: number } | null;
   target: number | null;
   result: string | null;
+  /** A real match: balls come from a scorer or a data feed, not from the simulator. */
+  feed?: boolean;
+  /** Goes up by one each time an earlier ball is corrected. */
+  revision?: number;
 }
 
 export interface MatchView {
@@ -71,6 +78,9 @@ export interface MatchView {
   target: number | null; result: string | null;
   /** The only over that accepts predictions right now. */
   nextOver: OverSlot | null;
+  /** Set for real matches. quietMs: how long ago the scorer or data feed was last heard from. */
+  feed: { quietMs: number } | null;
+  revision: number;
 }
 
 export interface LeaderRow { rank: number; userId: number; name: string; points: number; predictions: number; correct: number }

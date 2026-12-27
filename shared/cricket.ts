@@ -15,8 +15,17 @@ export function pointsFor(guess: Bucket, runs: number): number {
 export const battingIndex = (s: Pick<MatchState, 'battingFirst' | 'innings'>): 0 | 1 =>
   (s.innings === 1 ? s.battingFirst : 1 - s.battingFirst) as 0 | 1;
 
-/** The next over that has not had a ball bowled: the only one open for predictions. */
-export function nextOverSlot(s: MatchState): OverSlot | null {
+/**
+ * The only over open for predictions: the next one that has not had a ball bowled.
+ * In a real match someone at the ground or watching TV sees the ball before we do. So there, an over closes as soon as
+ * the one before it ends, not at its own first ball.
+ */
+export function nextOverSlot(s: MatchState, running = true): OverSlot | null {
+  if (s.feed && running && s.status !== 'finished') {
+    const about = s.status === 'innings_break' ? { innings: 2, over: 1 } : { innings: s.innings, over: Math.floor(s.inn.legal / 6) + 1 };
+    if (about.over < s.oversLimit) return { round: s.round, innings: about.innings, over: about.over + 1 };
+    return about.innings === 1 ? { round: s.round, innings: 2, over: 1 } : null;
+  }
   const nextRound = s.loop ? { round: s.round + 1, innings: 1, over: 1 } : null;
   if (s.status === 'finished') return nextRound;
   if (s.status === 'innings_break') return { round: s.round, innings: 2, over: 1 };

@@ -4,7 +4,11 @@ import { battingIndex, freshInnings, oversText, runRate } from './cricket.ts';
 export type Rng = () => number;
 
 /** What happened on one delivery, before it is applied to the score. */
-export interface Outcome { batRuns: number; extraType: ExtraType | null; extras: number; wicket: WicketKind | null; shot: string; zone: string }
+export interface Outcome {
+  batRuns: number; extraType: ExtraType | null; extras: number; wicket: WicketKind | null; shot: string; zone: string;
+  /** Who was really involved. Given for real matches; the simulator works these out itself. */
+  people?: { batter: string; nonStriker: string; bowler: string; playerOut: string | null; fielder: string | null; nextBatter: string | null };
+}
 
 export const SHOTS: Record<string, string[]> = {
   dot: ['defended', 'beaten outside off', 'hit straight to the fielder'],
@@ -66,12 +70,12 @@ export function randomOutcome(rng: Rng): Outcome {
   return base;
 }
 
-export const initialState = (teams: Team[], opts: { oversLimit: number; loop: boolean; round?: number }): MatchState => {
+export const initialState = (teams: Team[], opts: { oversLimit: number; loop: boolean; round?: number; feed?: boolean }): MatchState => {
   const round = opts.round ?? 1;
   const battingFirst = ((round + 1) % 2) as 0 | 1;
   return {
     round, innings: 1, status: 'live', battingFirst, oversLimit: opts.oversLimit, loop: opts.loop,
-    inn: freshInnings(teams[battingFirst]), firstInnings: null, target: null, result: null,
+    inn: freshInnings(teams[battingFirst]), firstInnings: null, target: null, result: null, ...(opts.feed ? { feed: true } : {}),
   };
 };
 
@@ -99,7 +103,14 @@ export function step(prev: MatchState, teams: Team[], rng: Rng, forced?: Outcome
   const bowling = teams[1 - battingIndex(s)];
   const inn = s.inn;
 
-  if (inn.delivered === 0) {
+  const people = forced?.people;
+  if (people) {
+    inn.striker = people.batter;
+    inn.nonStriker = people.nonStriker;
+    inn.bowler = people.bowler;
+    inn.batted = [...new Set([...(inn.batted ?? []), people.batter, people.nonStriker])];
+    if (inn.delivered === 0) inn.overRuns = 0;
+  } else if (inn.delivered === 0) {
     // Most overs left first, never the same bowler twice in a row: cannot run out of bowlers.
     const quota = Math.ceil(s.oversLimit / 5);
     const options = bowling.players.slice(-6).filter((p) => p !== inn.lastBowler && (inn.bowlerOvers[p] ?? 0) < quota);
@@ -122,7 +133,15 @@ export function step(prev: MatchState, teams: Team[], rng: Rng, forced?: Outcome
   if (legal) inn.legal++;
 
   let wicket: Ball['wicket'] = null;
-  if (o.wicket) {
+  if (o.wicket && people) {
+    const playerOut = people.playerOut ?? batter;
+    wicket = { kind: o.wicket, playerOut, fielder: people.fielder };
+    inn.wickets++;
+    inn.dismissed = [...(inn.dismissed ?? []), playerOut];
+    // Without a name, the next in the order is shown until the following ball says who came in.
+    const next = people.nextBatter ?? batting.players.find((p) => !inn.batted!.includes(p));
+    if (inn.wickets < 10 && next) inn[playerOut === batter ? 'striker' : 'nonStriker'] = next;
+  } else if (o.wicket) {
     const others = bowling.players.filter((p) => p !== bowler);
     const keeper = bowling.players[0];
     const fielder = o.wicket === 'stumped' || o.shot === 'edged behind' ? keeper
