@@ -2,14 +2,16 @@
 
 ## Measured on one instance
 
-Server, MySQL and simulated fans all on one laptop (Intel i5-1235U), 20 seconds per run, so without real network delay. Time is from the ball being bowled to a fan receiving it.
+`loadtest/fans.js` (k6) lets fans join over 15 seconds, then drops all of them at once and brings them back with their last `seq`. Server, MySQL and k6 shared one laptop (Intel i5-1235U, Windows), so there is no real network delay.
 
-| Fans | Median | Slowest | Missed balls |
-|---|---|---|---|
-| 50 | 11 ms | 41 ms | 0 |
-| 1,000 | 30 ms | 63 ms | 0 |
-| 5,000 | 152 ms | 527 ms | 0 |
-| 10,000 | 239 ms | 857 ms | 0, but 552 fans could not connect |
+| Fans | Ball delay, median | p99 | Missed balls | Back after the drop, median | Slowest |
+|---|---|---|---|---|---|
+| 50 | 5 ms | 13 ms | 0 | 0.5 s | 0.7 s |
+| 500 | 10 ms | 35 ms | 0 | 0.5 s | 0.7 s |
+| 2,000 | 30 ms | 117 ms | 0 | 0.7 s | 1.0 s |
+| 5,000 | 60 ms | 288 ms | 0 | 4.2 s | 11.1 s |
+
+Delivery is comfortable at 5,000. The weak point is everyone returning together: at 5,000 the machine refused many first attempts, and fans got in on a later try. All of them resumed without a gap. In an earlier run with a simpler script, 552 of 10,000 fans could not connect at all.
 
 ## Two instances
 

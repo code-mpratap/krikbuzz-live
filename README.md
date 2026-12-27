@@ -43,8 +43,8 @@ TEST_REDIS_URL=redis://127.0.0.1:6379 TEST_DATABASE_URL=mysql://root:password@12
 # The contract tests against a deployment
 TEST_BASE_URL=https://your-app npm test
 
-# 50 clients for 30 seconds
-npm run loadtest -- https://your-app 50 30
+# Load test with k6: delay, missed balls and a mass reconnect, with pass/fail limits
+k6 run -e URL=https://your-app -e FANS=50 loadtest/fans.js
 ```
 
 ## Deploy
