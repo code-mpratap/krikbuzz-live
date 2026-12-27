@@ -25,7 +25,8 @@ setHooks({
   },
   onInningsEnd: (id, round, innings) => { summarise(id, round, innings).catch(logError('summary')); },
 });
-server.listen(config.port, () => console.log(`Krikbuzz Live on http://localhost:${config.port}`));
+// A long queue for new connections, so a crowd returning together waits a moment instead of being refused.
+server.listen({ port: config.port, backlog: 4096 }, () => console.log(`Krikbuzz Live on http://localhost:${config.port}`));
 
 await resumeMatches();
 buildLibrary().catch(logError('commentary library'));

@@ -60,7 +60,7 @@ export function createApp() {
   const api = express.Router();
   const id = (req: Request) => String(req.params.id);
 
-  api.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
+  api.get('/health', (_req, res) => { res.set('X-Server-Time', String(Date.now())).json({ status: 'ok' }); });
   api.post('/auth/signup', async (req, res) => {
     const b = parse(Signup, req.body);
     res.status(201).json(await signup(b.email, b.password, b.name));
