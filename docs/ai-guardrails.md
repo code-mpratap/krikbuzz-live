@@ -18,7 +18,7 @@ Lines are rejected if they contain digits, milestones, unknown placeholders, or 
 
 ## Innings summary (`server/ai/summary.ts`)
 
-The server works out the facts, and the model rewrites them. Every number in the result must appear in the facts, otherwise the server's own version is used.
+The server works out the facts, and the model rewrites them. Each rewritten line must keep exactly the numbers and names of its fact and may not add claims such as "all out" or "won". Otherwise the server's own version is used.
 
 ## Moderation (`server/ai/moderation.ts`)
 

@@ -65,10 +65,12 @@ it('background AI jobs stop at their daily allowance', () => {
   expect(withinBudget('test', 2, 1000 + 86_400_001)).toBe(true);
 });
 
-it('summary text with a number outside the facts is rejected', () => {
+it('a summary line that adds or drops a fact is rejected', () => {
   const f = inningsFacts(balls);
-  const facts = [f.summary, ...f.highlights];
-  expect(facts.every((t) => isGrounded(t, facts))).toBe(true);
-  expect(isGrounded('They made 999 runs', facts)).toBe(false);
-  expect(isGrounded('He hit a brilliant century', facts)).toBe(false);
+  for (const t of [f.summary, ...f.highlights]) expect(isGrounded(t, t)).toBe(true);
+  const fact = 'Mumbai Meteors finished on 20/0 in 3.0 overs.';
+  expect(isGrounded('Mumbai Meteors raced to 20/0 in their 3.0 overs!', fact)).toBe(true);
+  for (const bad of ['Mumbai Meteors made 999 in 3.0 overs, 20/0', 'Mumbai Meteors were 20 all out in just 3.0 overs', 'Mumbai Meteors were all out for 20/0 in 3.0 overs', 'They raced to 20/0 in 3.0 overs', 'Mumbai Meteors hit a century, 20/0 in 3.0 overs']) {
+    expect(isGrounded(bad, fact), bad).toBe(false);
+  }
 });

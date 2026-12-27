@@ -9,10 +9,14 @@ import { askJson, llmReady, withinBudget } from './llm.ts';
 const numbersIn = (s: string) => s.match(/\d+(?:\.\d+)?/g) ?? [];
 const NUMBER_WORDS = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifty|half-century|century|hundred|hat-trick|double)\b/i;
 
-/** Every number in the text must already be in the facts, and counts may not be hidden in words. */
-export const isGrounded = (text: string, facts: string[]) => {
-  const known = new Set(numbersIn(facts.join(' ')));
-  return !NUMBER_WORDS.test(text) && numbersIn(text).every((x) => known.has(x));
+// Things a rewrite could claim that our facts never say.
+const CLAIMS = /\b(all[- ]out|bowled out|won|wins?|winning|victory|beat|defeat\w*|lost|loss|flawless|unbeaten|not out|record|chas\w+|target|collapse\w*|maiden|debut|final|championship)\b/i;
+
+/** A rewritten line must carry exactly the numbers and names of the fact it came from, and claim nothing more. */
+export const isGrounded = (text: string, fact: string) => {
+  const same = (a: string[], b: string[]) => [...new Set(a)].sort().join() === [...new Set(b)].sort().join();
+  const names = fact.match(/\p{Lu}[\p{L}\p{M}'-]* \p{Lu}[\p{L}\p{M}'-]*/gu) ?? [];
+  return same(numbersIn(text), numbersIn(fact)) && names.every((n) => text.includes(n)) && !NUMBER_WORDS.test(text) && !CLAIMS.test(text);
 };
 
 export function inningsFacts(balls: Ball[]) {
@@ -24,7 +28,8 @@ export function inningsFacts(balls: Ball[]) {
     summary: `${c.team} finished on ${c.runs}/${c.wickets} in ${oversText(c.legal)} overs.`,
     highlights: [
       `${bat.name} top-scored with ${bat.runs} off ${bat.balls} balls.`,
-      `${bowl.name} was the pick of the bowlers with ${bowl.wickets}/${bowl.runs}.`,
+      bowl.wickets ? `${bowl.name} was the pick of the bowlers with ${bowl.wickets}/${bowl.runs}.`
+        : `${bowl.name} was the tightest bowler, giving away ${bowl.runs} runs in ${oversText(bowl.legal)} overs.`,
       `Over ${over.over} was the biggest, going for ${over.runs} runs.`,
     ],
   };
@@ -40,12 +45,12 @@ export async function summarise(matchId: string, round: number, innings: number)
     const all = [facts.summary, ...facts.highlights];
     const out = await askJson({
       tier: 'fast', timeoutMs: 15_000, maxTokens: 700,
-      system: `Rewrite these cricket facts as a lively innings summary. Use only these facts. Write every number in digits exactly as given and add no other numbers, names or claims.
-Answer with JSON: {"summary": "one or two sentences", "highlights": ["...", "...", "..."]} with exactly 3 highlights, one per highlight fact, in the same order.`,
+      system: `Rewrite these cricket facts as a lively innings summary. Use only these facts. Keep every number and full name exactly as given, including scores such as 170/5. Add no other numbers, names or claims: do not say a side was all out, won, lost or chased.
+Answer with JSON: {"summary": "one sentence", "highlights": ["...", "...", "..."]} with exactly 3 highlights, one per highlight fact, in the same order.`,
       user: JSON.stringify(facts),
     });
     const texts = [out?.summary, ...(Array.isArray(out?.highlights) ? out.highlights : [])];
-    if (texts.length === 4 && texts.every((t) => typeof t === 'string' && t.length < 400 && isGrounded(t, all))) {
+    if (texts.length === 4 && texts.every((t, i) => typeof t === 'string' && t.length < 300 && isGrounded(t, all[i]))) {
       body = { round, innings, summary: out.summary, highlights: out.highlights, source: 'ai' };
     }
   } catch { /* the template version is already complete */ }
