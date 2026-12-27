@@ -132,6 +132,27 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     expect((await api('POST', '/api/auth/signup', { email: 'nope', password: 'x', name: '' })).status).toBe(400);
   });
 
+  it.skipIf(!!remote)('tells fans how many are watching, and keeps the last result', async () => {
+    const admin = (await api('POST', '/api/auth/login', { email: 'admin@example.com', password: 'admin-password' })).body.token;
+    const eleven = (t: string) => 'ABCDEFGHIJK'.split('').map((l) => `${t} ${l}`);
+    const made = await api('POST', '/api/matches', { teams: [{ name: 'Surat Suns', short: 'SUR', players: eleven('Sun') }, { name: 'Kochi Kites', short: 'KOC', players: eleven('Kite') }], venue: 'Short Ground', oversLimit: 5, start: true }, admin);
+    const id = made.body.match.id;
+    const heard: number[] = [];
+    const sockets = [1, 2, 3].map(() => new WebSocket(`${base.replace('http', 'ws')}/ws?matchId=${id}`));
+    sockets[0].on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'ball') heard.push(m.watching); });
+    let result: any;
+    for (let i = 0; i < 160 && !result; i++) { await wait(300); result = (await api('GET', '/api/results')).body.results.find((r: any) => r.matchId === id); }
+    sockets.forEach((s) => s.close());
+    expect(heard).toContain(3);
+    const { match } = (await api('GET', `/api/matches/${id}`)).body;
+    expect(match.status).toBe('completed');
+    expect(result.result).toBe(match.result);
+    expect(result.innings[1]).toMatchObject({ team: match.battingTeam, runs: match.score.runs, wickets: match.score.wickets });
+    if (result.result !== 'Match tied') expect(result.result).toContain(result.player.team);
+    // The count is not stored with the ball.
+    expect((await api('GET', `/api/matches/${id}/balls?since=0`)).body.balls[0]).not.toHaveProperty('watching');
+  }, 60_000);
+
   it('each role sees only its own dashboard', async () => {
     expect((await api('GET', '/api/me/dashboard')).status).toBe(401);
     for (const path of ['/api/admin/overview', '/api/admin/anything-else']) {

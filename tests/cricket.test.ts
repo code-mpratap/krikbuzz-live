@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketFor, buildScorecard, nextOverSlot, oversText, pointsFor, runRate } from '../shared/cricket.ts';
+import { bucketFor, buildScorecard, nextOverSlot, oversText, playerOfTheMatch, pointsFor, resultText, runRate } from '../shared/cricket.ts';
 import { initialState, seededRng, step, type Outcome } from '../shared/engine.ts';
 import { COMETS, METEORS } from '../shared/teams.ts';
 import type { Ball, MatchState } from '../shared/types.ts';
@@ -44,6 +44,29 @@ describe('scoring rules', () => {
   });
   it('recognises a tie', () => {
     expect(play(start(1), Array(12).fill(out({}))).s.result).toBe('Match tied');
+  });
+});
+
+describe('results', () => {
+  const first = METEORS.players, second = COMETS.players;
+  const finish = (os: Outcome[]) => buildScorecard(play(start(1), os).steps.map((r, i) => ({ ...r.ball, seq: i + 1, matchId: 'm', ts: 0, commentary: null, commentaryHi: null }) as Ball));
+  it('words the result like the engine does', () => {
+    const lost = finish([...Array(6).fill(out({ batRuns: 2 })), ...Array(6).fill(out({ batRuns: 1 }))]);
+    expect(resultText(lost[0], lost[1])).toBe('Mumbai Meteors won by 6 runs');
+    expect(resultText({ team: 'A', runs: 10 }, { team: 'B', runs: 11, wickets: 9 })).toBe('B won by 1 wicket');
+    expect(resultText({ team: 'A', runs: 10 }, { team: 'B', runs: 10, wickets: 3 })).toBe('Match tied');
+  });
+  it('picks the best player of the winning side only', () => {
+    // The chasing side hits 18 with one bat but loses. The winners' opener made 24.
+    const cards = finish([...Array(6).fill(out({ batRuns: 4 })), ...Array(3).fill(out({ batRuns: 6 })), ...Array(3).fill(out({}))]);
+    expect(playerOfTheMatch(cards)).toMatchObject({ name: first[0], team: 'Mumbai Meteors', runs: 24, balls: 6, wickets: 0 });
+    const chase = finish([...Array(6).fill(out({})), out({ batRuns: 1 })]);
+    expect(playerOfTheMatch(chase)!.team).toBe('Chennai Comets');
+    expect(second).toContain(playerOfTheMatch(chase)!.name);
+  });
+  it('lets wickets outweigh a small score', () => {
+    const cards = finish([...Array(6).fill(out({ batRuns: 2 })), ...Array(3).fill(out({ wicket: 'bowled' })), ...Array(3).fill(out({}))]);
+    expect(playerOfTheMatch(cards)).toMatchObject({ team: 'Mumbai Meteors', wickets: 3 });
   });
 });
 

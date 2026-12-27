@@ -84,6 +84,12 @@ export interface MatchView {
   revision: number;
 }
 
+export interface MatchResult {
+  matchId: string; round: number; title: string; venue: string;
+  innings: { team: string; runs: number; wickets: number; overs: string }[];
+  result: string;
+  player: { name: string; team: string; runs: number; balls: number; wickets: number; conceded: number } | null;
+}
 export interface LeaderRow { rank: number; userId: number; name: string; points: number; predictions: number; correct: number }
 export interface ChatMessage { id: number; userId: number; name: string; text: string; ts: number }
 export interface InningsSummary { round: number; innings: number; summary: string; highlights: string[]; source: 'ai' | 'template' }

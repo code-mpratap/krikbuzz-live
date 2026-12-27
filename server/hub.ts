@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { log } from './log.ts';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ball, MatchView } from '../shared/types.ts';
-import { subscribe } from './bus.ts';
+import { publish, redis, subscribe } from './bus.ts';
 import { ballDelivery, connectedFans, recordBallGap } from './metrics.ts';
 import { ballsSince, getMatchRow, toView } from './matches.ts';
 
@@ -25,6 +26,16 @@ const recent = new Map<string, Ball[]>();
 
 /** Fans connected to this instance. */
 export const hasFans = (matchId: string) => (rooms.get(matchId)?.size ?? 0) > 0;
+
+/** Fans on the other instances, by match. Each instance reports its own every few seconds. */
+const instance = randomUUID();
+const elsewhere = new Map<string, Map<string, { fans: number; at: number }>>();
+const REPORT_MS = 5000;
+function watching(matchId: string) {
+  let n = rooms.get(matchId)?.size ?? 0;
+  for (const o of elsewhere.get(matchId)?.values() ?? []) if (Date.now() - o.at < REPORT_MS * 3) n += o.fans;
+  return n;
+}
 
 /** Each match's correction count, so memory that missed a correction is not used. */
 const revisions = new Map<string, number>();
@@ -54,7 +65,7 @@ async function replay(f: Fan) {
       if (!balls.length) await new Promise((r) => setTimeout(r, 50));
     }
     f.replaying = false;
-    send(f, JSON.stringify({ type: 'snapshot', match: toView(await getMatchRow(f.matchId)) }));
+    send(f, JSON.stringify({ type: 'snapshot', match: toView(await getMatchRow(f.matchId)), watching: watching(f.matchId) }));
   } catch (e) {
     log.error('replay', e);
     f.ws.close(1011, 'replay failed');
@@ -69,7 +80,7 @@ function onBall(ball: Ball, json: string) {
   if (mem.length && ball.seq !== mem[mem.length - 1].seq + 1) mem.length = 0;
   // Real balls are 30 to 40 seconds apart, so only the simulator is held to 3 seconds.
   if (mem.length && !live?.feed) recordBallGap(ball.ts - mem[mem.length - 1].ts);
-  const { match: _live, ...stored } = ball as Ball & { match?: unknown };
+  const { match: _live, watching: _fans, ...stored } = ball as Ball & { match?: unknown; watching?: number };
   mem.push(stored);
   if (mem.length > RECENT) mem.shift();
   recent.set(ball.matchId, mem);
@@ -104,7 +115,7 @@ export function startHub(server: Server) {
         ws.on('pong', () => { fan.alive = true; });
         ws.on('error', () => {});
         ws.on('close', () => { room.delete(fan); connectedFans.set({ match: m.id }, room.size); });
-        if (last === null) send(fan, JSON.stringify({ type: 'snapshot', match: toView(m) }));
+        if (last === null) send(fan, JSON.stringify({ type: 'snapshot', match: toView(m), watching: watching(m.id) }));
         else void replay(fan);
       });
     } catch (e) {
@@ -113,7 +124,12 @@ export function startHub(server: Server) {
   });
 
   subscribe(({ matchId, msg }) => {
-    const json = JSON.stringify(msg);
+    if (msg.type === 'fans_here') {
+      if (msg.instance !== instance) elsewhere.set(matchId, (elsewhere.get(matchId) ?? new Map()).set(msg.instance as string, { fans: msg.fans as number, at: Date.now() }));
+      return;
+    }
+    // Sent along with each ball, so the count costs no messages of its own.
+    const json = JSON.stringify(msg.type === 'ball' || msg.type === 'snapshot' ? { ...msg, watching: watching(matchId) } : msg);
     if (msg.type === 'ball') return onBall(msg as unknown as Ball, json);
     if (msg.type === 'correction') {
       const fixed = new Map((msg.balls as Ball[]).map((b) => [b.seq, b]));
@@ -134,8 +150,10 @@ export function startHub(server: Server) {
       f.ws.ping();
     }
   }, 25_000);
+  const report = redis && setInterval(() => { for (const [id, room] of rooms) publish(id, { type: 'fans_here', instance, fans: room.size }); }, REPORT_MS);
   return () => {
     clearInterval(heartbeat);
+    if (report) clearInterval(report);
     for (const room of rooms.values()) for (const f of room) f.ws.close(1001, 'server restarting');
   };
 }

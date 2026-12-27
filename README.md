@@ -111,6 +111,7 @@ For graphs, logs and alerts, see [monitoring](docs/monitoring.md#run-prometheus-
 - `GET /api/health`, and `GET /metrics` for [monitoring](docs/monitoring.md) (needs `METRICS_TOKEN`)
 - `POST /api/auth/signup` `{email, password, name}`, `POST /api/auth/login` `{email, password}`
 - `GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls?since=<seq>`
+- `GET /api/results`: the last finished match of each fixture, with the player of the match (most points on the winning side: 1 a run, 25 a wicket)
 - `POST /api/matches/:id/predictions` `{innings, over, bucket}` (overs count from 1), `GET .../predictions/me`
 - `GET /api/matches/:id/leaderboard`
 - `GET` and `POST /api/matches/:id/chat` `{text}`

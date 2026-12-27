@@ -64,6 +64,14 @@ describe.skipIf(!redisUrl || !db)('two instances with Redis', () => {
     }
   });
 
+  it('fans on both instances are counted together', async () => {
+    const fans = PORTS.map((p) => fan(p));
+    let most = 0;
+    fans[0].ws.on('message', (d) => { most = Math.max(most, JSON.parse(String(d)).watching ?? 0); });
+    await until(() => most === 2, 12_000);
+    fans.forEach((f) => f.ws.close());
+  }, 15_000);
+
   it('chat crosses instances and the rate limit is shared', async () => {
     const { token } = (await post(PORTS[0], '/auth/signup', { email: `s${Date.now()}@example.com`, password: 'password123', name: 'S' })).body;
     const other = fan(PORTS[1]);

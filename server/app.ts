@@ -18,6 +18,7 @@ import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toV
 import { leaderboard, myPredictions, predict } from './predictions.ts';
 import { apiTime, metricsAuth, metricsPage, sameSecret } from './metrics.ts';
 import { readResources } from './resources.ts';
+import { recentResults } from './results.ts';
 import { pushKey, subscribeToWickets, unsubscribeFromWickets } from './push.ts';
 import { rateLimit } from './ratelimit.ts';
 
@@ -126,6 +127,7 @@ export function createApp() {
   };
 
   api.get('/matches', async (_req, res) => { res.json({ matches: await listMatches() }); });
+  api.get('/results', async (_req, res) => { res.json({ results: await recentResults() }); });
   // The feed token can open a match too, but only one that it will report itself.
   api.post('/matches', (req, res, next) => (req.body?.feed === true ? feedAuth(req, res, next) : requireAuth(req, res, () => requireAdmin(req, res, next))), async (req, res) => { res.status(201).json({ match: await createMatch(parse(NewMatch, req.body)) }); });
   api.get('/matches/:id', async (req, res) => {

@@ -90,6 +90,32 @@ export function buildScorecard(balls: Ball[]): InningsCard[] {
   return [...cards.values()].sort((a, b) => a.innings - b.innings);
 }
 
+/** `first` batted first and `second` chased. */
+export function resultText(first: { team: string; runs: number }, second: { team: string; runs: number; wickets: number }) {
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (second.runs > first.runs) return `${second.team} won by ${plural(10 - second.wickets, 'wicket')}`;
+  return second.runs === first.runs ? 'Match tied' : `${first.team} won by ${plural(first.runs - second.runs, 'run')}`;
+}
+
+/** A fixed rule, not an opinion: most points on the winning side, 1 for a run and 25 for a wicket. After a tie, both sides count. */
+export const WICKET_POINTS = 25;
+export function playerOfTheMatch([first, second]: InningsCard[]) {
+  const winner = second.runs === first.runs ? null : second.runs > first.runs ? second.team : first.team;
+  const players = new Map<string, { name: string; team: string; runs: number; balls: number; wickets: number; conceded: number }>();
+  const get = (team: string, name: string) => {
+    const key = `${team}/${name}`;
+    if (!players.has(key)) players.set(key, { name, team, runs: 0, balls: 0, wickets: 0, conceded: 0 });
+    return players.get(key)!;
+  };
+  for (const [card, other] of [[first, second], [second, first]]) {
+    for (const b of card.batting) Object.assign(get(card.team, b.name), { runs: b.runs, balls: b.balls });
+    for (const b of card.bowling) Object.assign(get(other.team, b.name), { wickets: b.wickets, conceded: b.runs });
+  }
+  const points = (p: { runs: number; wickets: number }) => p.runs + p.wickets * WICKET_POINTS;
+  return [...players.values()].filter((p) => !winner || p.team === winner)
+    .sort((a, b) => points(b) - points(a) || a.balls - b.balls || a.conceded - b.conceded)[0] ?? null;
+}
+
 export const freshInnings = (batting: Team): InningsState => ({
   runs: 0, wickets: 0, legal: 0,
   striker: batting.players[0], nonStriker: batting.players[1], nextBat: 2,

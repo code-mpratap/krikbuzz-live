@@ -1,5 +1,5 @@
 import type { Ball, ExtraType, MatchState, OverSlot, Team, WicketKind } from './types.ts';
-import { battingIndex, freshInnings, oversText, runRate } from './cricket.ts';
+import { battingIndex, freshInnings, oversText, resultText, runRate } from './cricket.ts';
 
 export type Rng = () => number;
 
@@ -180,11 +180,7 @@ export function step(prev: MatchState, teams: Team[], rng: Rng, forced?: Outcome
       s.status = 'innings_break';
     } else {
       s.status = 'finished';
-      const first = s.firstInnings!.runs;
-      const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-      s.result = chased ? `${batting.name} won by ${plural(10 - inn.wickets, 'wicket')}`
-        : inn.runs === first ? 'Match tied'
-        : `${bowling.name} won by ${plural(first - inn.runs, 'run')}`;
+      s.result = resultText({ team: bowling.name, runs: s.firstInnings!.runs }, { team: batting.name, runs: inn.runs, wickets: inn.wickets });
     }
   }
   return { state: s, ball, overDone, inningsDone: inningsOver ? { round: s.round, innings: s.innings } : null, newRound };
