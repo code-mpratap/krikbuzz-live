@@ -1,5 +1,16 @@
 # Scaling
 
+## Measured on one instance
+
+Server, MySQL and simulated fans all on one laptop (Intel i5-1235U), 20 seconds per run, so without real network delay. Time is from the ball being bowled to a fan receiving it.
+
+| Fans | Median | Slowest | Missed balls |
+|---|---|---|---|
+| 50 | 11 ms | 41 ms | 0 |
+| 1,000 | 30 ms | 63 ms | 0 |
+| 5,000 | 152 ms | 527 ms | 0 |
+| 10,000 | 239 ms | 857 ms | 0, but 552 fans could not connect |
+
 ## Two instances
 
 Set `REDIS_URL` on every instance. Events then go through a Redis channel, each hub delivers to its own fans, and rate limits are shared. The simulator needs no leader: the match row lock lets one instance bowl each ball. If Redis drops an event, the hub sees the gap in `seq` and fills it from MySQL.
