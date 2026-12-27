@@ -67,4 +67,4 @@ Balls are committed before they are published, so anything announced is always f
 - **Shared scorecard code:** the server, the client and the AI answers use the same function (`shared/cricket.ts`), so they cannot disagree.
 - **Limited history:** the demo never stops, so finished rounds are deleted: balls after 6 hours, predictions after 24.
 
-See also [data model](docs/data-model.md), [AI guardrails](docs/ai-guardrails.md) and [scaling](docs/scaling.md).
+See also [data model](docs/data-model.md), [AI guardrails](docs/ai-guardrails.md), [scaling](docs/scaling.md) and [monitoring](docs/monitoring.md).

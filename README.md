@@ -53,7 +53,7 @@ The `Dockerfile` builds one service that serves the web app, API and WebSocket. 
 
 ## API
 
-- `GET /api/health`
+- `GET /api/health`, and `GET /metrics` for [monitoring](docs/monitoring.md) (needs `METRICS_TOKEN`)
 - `POST /api/auth/signup` `{email, password, name}`, `POST /api/auth/login` `{email, password}`
 - `GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls?since=<seq>`
 - `POST /api/matches/:id/predictions` `{innings, over, bucket}` (overs count from 1), `GET .../predictions/me`
