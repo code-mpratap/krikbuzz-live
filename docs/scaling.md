@@ -18,6 +18,10 @@ Delivery is not what fails first. The gap between balls is: when everyone return
 
 **Breakpoint.** `loadtest/breakpoint.js` keeps adding fans in a single run until a rule breaks. With about 30 joining each second and nobody leaving, 8,000 fans were fine, and the next run broke at about 11,900: 3.2 seconds between two balls. One run each, so take it as a rough figure. The safe number stays 2,000, because a real crowd can lose its network and return all at once.
 
+**Spike.** 2,000 new fans arriving within 2 seconds all got in, and every rule held (`-e FANS=2000 -e RAMP=2`, one run). The slowest ball took 105 ms.
+
+**Soak.** 500 fans for 20 minutes, with balls ten times faster than normal, so about 3.4 hours of play. The server's lowest memory went from 26.9 to 27.2 MB, and nobody missed a ball. The slowest delivery was 906 ms, close to the limit, though 99% took under 63 ms. An earlier run failed with one ball at 4.9 seconds, while builds and a browser were running on the same laptop.
+
 One of the failed runs at 2,500 was a fan who appeared to skip two balls. k6 discards messages that arrive before it marks a connection open, which fits. A separate check with the `ws` library made 20,000 reconnects with no skipped ball.
 
 ## Two instances
