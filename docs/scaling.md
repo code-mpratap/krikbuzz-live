@@ -26,6 +26,25 @@ Set `REDIS_URL` on every instance. Events then go through a Redis channel, each 
 
 While Redis is completely down, live updates wait until it is back. Balls are still stored, so fans then get everything they missed.
 
+## Adding servers behind a load balancer
+
+`scaling/` holds a ready setup for Docker: nginx in front, copies of the app, Redis and MySQL. It uses the keys in `.env` and its own empty database.
+
+```
+docker compose -f scaling/docker-compose.yml up -d --build            # 2 servers, on http://localhost:8080
+docker compose -f scaling/docker-compose.yml up -d --scale app=4      # 4 servers, while matches run
+docker compose -f scaling/docker-compose.yml down                     # stop (add -v to delete its database too)
+```
+
+- nginx sends each new fan to the server with the fewest connections. New servers join within seconds, without a restart. Fans already connected stay where they are.
+- Any server can serve any fan, so no sticky sessions are needed.
+- When a server dies, its fans reconnect through the load balancer to another one and get the balls they missed.
+- `/metrics` is closed at the load balancer, because each server has its own numbers.
+
+`node scaling/check.mjs` proves this on the running setup, and CI runs it on every push: 60 fans over two servers, a third added while the match runs, then one killed. No fan may miss a ball. It checks behaviour, not maximum load.
+
+On a host with its own load balancer, such as Railway, only `REDIS_URL` and a higher replica count are needed. The nginx here and the single MySQL and Redis are still single points of failure, so a larger setup would use managed ones.
+
 ## What breaks first at 100,000 fans
 
 1. **WebSocket fan-out.** One ball becomes 100,000 sends, and commentary doubles that. A single Node process cannot be relied on to do that within a second. Fix: many hub instances behind a load balancer, a few thousand fans each, with Redis between them.

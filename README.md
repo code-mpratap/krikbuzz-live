@@ -53,6 +53,8 @@ k6 run -e URL=https://your-app -e FANS=50 loadtest/fans.js
 
 The `Dockerfile` builds one service that serves the web app, API and WebSocket. On Railway: add a MySQL service, deploy this repository, then set `DATABASE_URL` (the private `mysql.railway.internal` address), `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `GROQ_API_KEY`.
 
+To run several servers behind a load balancer, see [scaling](docs/scaling.md#adding-servers-behind-a-load-balancer).
+
 ## API
 
 - `GET /api/health`, and `GET /metrics` for [monitoring](docs/monitoring.md) (needs `METRICS_TOKEN`)
