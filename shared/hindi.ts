@@ -1,0 +1,35 @@
+/**
+ * Hindi commentary lines, written by hand: the free AI models we use write poor Hindi.
+ * No verb depends on whether the player is a man or a woman. {zone} is filled from the ball.
+ */
+export const HINDI: Record<string, string[]> = {
+  'dot|defended': ['{batter} ने सीधे बल्ले से गेंद को रोका, कोई रन नहीं।', '{bowler} की अच्छी गेंद, {batter} ने संभलकर बचाव किया।', 'मज़बूत डिफेंस! {batter} ने गेंद को वहीं रोक दिया।'],
+  'dot|beaten outside off': ['बीट! {bowler} की गेंद {batter} के बल्ले के पास से निकल गई।', 'ऑफ स्टंप के बाहर शानदार गेंद, {batter} का बल्ला छू भी नहीं पाया।', '{bowler} ने {batter} को छकाया, कोई रन नहीं।'],
+  'dot|hit straight to the fielder': ['{batter} का शॉट सीधे {zone} के फील्डर के पास, कोई रन नहीं।', 'अच्छा शॉट, पर {zone} पर फील्डर तैनात। {batter} को रन नहीं।'],
+  '1|pushed for a single': ['{batter} ने {zone} की तरफ हल्के हाथों से खेलकर एक रन लिया।', '{bowler} की गेंद को {zone} की तरफ धकेलकर {batter} ने एक रन चुराया।'],
+  '1|nudged off the pads': ['पैरों पर आई गेंद, {batter} ने {zone} की तरफ मोड़कर एक रन लिया।', '{batter} ने कलाई के सहारे गेंद को {zone} की तरफ खेला, एक रन।'],
+  '1|driven to the sweeper': ['{batter} का अच्छा ड्राइव, {zone} की तरफ बाउंड्री पर फील्डर, एक ही रन।', '{batter} ने {zone} की तरफ ड्राइव किया, एक रन मिला।'],
+  '2|worked into the gap': ['{batter} ने {zone} की तरफ गैप ढूंढा और दो रन पूरे किए।', 'तेज़ दौड़! {batter} ने गेंद को {zone} की तरफ खेलकर दो रन लिए।'],
+  '2|clipped away for a couple': ['{batter} ने कलाई घुमाई, गेंद {zone} की तरफ, दो रन।', 'पैरों की गेंद को {zone} की तरफ खेलकर {batter} ने दो रन लिए।'],
+  '3|chased down just inside the rope': ['{zone} की तरफ फील्डर ने बाउंड्री से ठीक पहले गेंद रोकी, {batter} को तीन रन।', '{batter} का शॉट {zone} की तरफ, चौका बचा लिया गया पर तीन रन मिले।'],
+  '4|cover drive': ['चौका! {batter} का खूबसूरत कवर ड्राइव।', 'क्या टाइमिंग है! {batter} ने कवर के बीच से चौका निकाला।', '{bowler} की गेंद पर {batter} का कवर ड्राइव, चार रन!'],
+  '4|pull shot': ['छोटी गेंद और {batter} का करारा पुल, {zone} की तरफ चौका!', 'चौका! {batter} ने {bowler} की गेंद को {zone} की तरफ पुल किया।'],
+  '4|late cut': ['चौका! {batter} का नाज़ुक लेट कट, गेंद {zone} की तरफ।', '{batter} ने आखिरी पल में बल्ला लगाया, गेंद {zone} से चार रन के लिए।'],
+  '4|straight drive': ['चौका! {batter} का शानदार स्ट्रेट ड्राइव, {zone} के पास से।', '{bowler} के पास से निकली गेंद! {batter} ने {zone} की तरफ चौका जड़ा।'],
+  '6|lofted drive': ['छक्का! {batter} ने गेंद को {zone} के ऊपर से उड़ा दिया।', 'ऊंचा और लंबा! {batter} का {zone} के ऊपर से छक्का।'],
+  '6|slog sweep': ['छक्का! {batter} का ज़ोरदार स्लॉग स्वीप, {zone} के ऊपर से।', '{batter} ने घुटना टेककर {bowler} को {zone} के ऊपर से छक्का मारा।'],
+  '6|hook shot': ['छक्का! बाउंसर पर {batter} का हुक शॉट, {zone} के ऊपर से।', '{bowler} की छोटी गेंद, {batter} ने हुक करके {zone} के ऊपर से छक्का जड़ा।'],
+  'wide|wide down leg': ['वाइड! {bowler} की गेंद लेग स्टंप के काफी बाहर।', '{bowler} की दिशा भटकी, लेग स्टंप के बाहर वाइड।'],
+  'wide|wide outside off': ['वाइड! {bowler} की गेंद ऑफ स्टंप से बहुत बाहर।', '{batter} की पहुंच से दूर, अंपायर ने वाइड दी।'],
+  'noball|overstepped': ['नो-बॉल! {bowler} का पैर लाइन से आगे।', '{bowler} की चूक, पैर क्रीज़ से आगे और नो-बॉल।'],
+  'bye|missed by batter and keeper': ['गेंद {batter} और कीपर दोनों को छकाकर निकली, बाई का एक रन।'],
+  'legbye|off the pads': ['{batter} के पैड से लगकर गेंद {zone} की तरफ, लेग बाई का एक रन।'],
+  'bowled|through the gate': ['बोल्ड! गेंद {batter} के बल्ले और पैड के बीच से निकलकर स्टंप में।', '{bowler} ने डिफेंस भेद दिया, {batter} बोल्ड!'],
+  'bowled|yorker': ['बोल्ड! {bowler} की सटीक यॉर्कर, {batter} के पास कोई जवाब नहीं।', 'क्या यॉर्कर है! {bowler} ने {batter} के स्टंप बिखेर दिए।'],
+  'caught|mistimed loft': ['कैच आउट! {batter} का शॉट सही नहीं लगा, {zone} पर {fielder} ने कैच पकड़ा।', '{batter} ने गेंद हवा में खेली और {zone} पर {fielder} ने कोई गलती नहीं की। आउट!'],
+  'caught|top edge': ['ऊपरी किनारा, गेंद हवा में, और {fielder} ने कैच पकड़ा। {batter} आउट!', 'कैच आउट! {bowler} की गेंद {batter} के बल्ले के ऊपरी किनारे से {fielder} के हाथों में।'],
+  'caught|edged behind': ['बाहरी किनारा और कैच! {fielder} ने {batter} की पारी खत्म की।', '{bowler} को विकेट! {batter} के बल्ले का किनारा, {fielder} का कैच।'],
+  'lbw|trapped in front': ['LBW! {bowler} की गेंद सीधे {batter} के पैड पर, अंपायर की उंगली उठी।', 'ज़ोरदार अपील और आउट! {batter} LBW, गेंदबाज़ {bowler}।'],
+  'stumped|down the track and beaten': ['स्टंप आउट! {batter} क्रीज़ से बाहर और {fielder} ने गिल्लियां उड़ा दीं।', '{bowler} ने {batter} को आगे बुलाकर छकाया, बाकी काम {fielder} ने किया। स्टंप आउट!'],
+  'run out|mix-up between the wickets': ['रन आउट! तालमेल की कमी, {fielder} ने {batter} को क्रीज़ से बाहर पकड़ा।', 'रन लेने में गड़बड़ी और {batter} रन आउट! {fielder} का तेज़ काम।'],
+};

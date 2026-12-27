@@ -56,7 +56,7 @@ const FeedBall = z.object({
   nextBatter: personName.nullable().default(null),
   shot: z.enum([...new Set(Object.values(SHOTS).flat())] as [string, ...string[]]).nullable().default(null),
   zone: z.enum(ZONES as [string, ...string[]]).nullable().default(null),
-  text: z.string().trim().min(1).max(300).nullable().default(null),
+  text: z.string().trim().min(1).max(300).nullable().default(null), textHi: z.string().trim().min(1).max(400).nullable().default(null),
 });
 export type FeedBallInput = z.infer<typeof FeedBall>;
 const Feed = z.discriminatedUnion('type', [

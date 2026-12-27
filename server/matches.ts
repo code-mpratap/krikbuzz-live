@@ -56,7 +56,7 @@ export const toBall = (r: any): Ball => ({
   wicket: r.wicket_kind ? { kind: r.wicket_kind, playerOut: r.player_out, fielder: r.fielder } : null,
   shot: r.shot, zone: r.zone,
   score: { runs: r.total_runs, wickets: r.total_wickets, legalBalls: r.total_legal, overs: oversText(r.total_legal), runRate: runRate(r.total_runs, r.total_legal), target: r.target },
-  commentary: r.commentary, ts: r.ts,
+  commentary: r.commentary, commentaryHi: r.commentary_hi, ts: r.ts,
 });
 
 export async function ballsSince(matchId: string, since: number, limit?: number): Promise<Ball[]> {
@@ -66,15 +66,15 @@ export async function ballsSince(matchId: string, since: number, limit?: number)
 export const roundBalls = async (matchId: string, round: number) =>
   (await rows('SELECT * FROM balls WHERE match_id = ? AND round_no = ? ORDER BY seq', [matchId, round])).map(toBall);
 
-type NewBall = Omit<Ball, 'seq' | 'matchId' | 'ts' | 'commentary'>;
+type NewBall = Omit<Ball, 'seq' | 'matchId' | 'ts' | 'commentary' | 'commentaryHi'>;
 export const ballColumns = (b: NewBall) => ({
   round_no: b.round, innings: b.innings, over_no: b.over, ball_in_over: b.ballInOver, legal: b.legal,
   batting_team: b.battingTeam, batter: b.batter, non_striker: b.nonStriker, bowler: b.bowler, bat_runs: b.batRuns, extras: b.extras,
   extra_type: b.extraType, wicket_kind: b.wicket?.kind ?? null, player_out: b.wicket?.playerOut ?? null, fielder: b.wicket?.fielder ?? null,
   shot: b.shot, zone: b.zone, total_runs: b.score.runs, total_wickets: b.score.wickets, total_legal: b.score.legalBalls, target: b.score.target,
 });
-export const insertBall = (c: PoolConnection, matchId: string, seq: number, ts: number, b: NewBall, commentary: string | null = null) =>
-  c.query('INSERT INTO balls SET ?', [{ match_id: matchId, seq, ts, commentary, ...ballColumns(b) }]);
+export const insertBall = (c: PoolConnection, matchId: string, seq: number, ts: number, b: NewBall, commentary: string | null = null, commentaryHi: string | null = null) =>
+  c.query('INSERT INTO balls SET ?', [{ match_id: matchId, seq, ts, commentary, commentary_hi: commentaryHi, ...ballColumns(b) }]);
 
 type Hooks = { onBall: (b: Ball) => void; onCorrection: (b: Ball, newWicket: boolean) => void; onInningsEnd: (matchId: string, round: number, innings: number) => void };
 
@@ -109,7 +109,7 @@ async function tick(matchId: string): Promise<number | null> {
     if (r.overDone) await settleOver(c, matchId, r.overDone);
     if (r.inningsDone && r.overDone) await voidUnbowledOvers(c, matchId, r.overDone);
 
-    const ball: Ball = { ...b, seq, matchId, ts: m.now_ms, commentary: null };
+    const ball: Ball = { ...b, seq, matchId, ts: m.now_ms, commentary: null, commentaryHi: null };
     return { wait: m.running ? due - m.now_ms : null, ball, view: toView(m), overDone: r.overDone, inningsDone: r.inningsDone };
   });
 

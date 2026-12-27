@@ -1,6 +1,6 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { battingIndex } from '../shared/cricket.ts';
-import { initialState, SHOTS, situationOf, step, type Outcome, type Step } from '../shared/engine.ts';
+import { initialState, SHOT_ZONES, SHOTS, situationOf, step, type Outcome, type Step } from '../shared/engine.ts';
 import type { Ball, MatchState, Team } from '../shared/types.ts';
 import type { FeedBallInput, FeedMessage } from './app.ts';
 import { publish } from './bus.ts';
@@ -14,6 +14,9 @@ import { settleOver, voidUnbowledOvers } from './predictions.ts';
  * of the match and there is no timer. The score is never sent to us: it is worked out here from the balls.
  */
 export async function receive(matchId: string, msg: FeedMessage) {
+  if (msg.type !== 'heartbeat' && msg.shot && msg.zone && SHOT_ZONES[msg.shot] && !SHOT_ZONES[msg.shot].includes(msg.zone)) {
+    throw invalid(`A ${msg.shot} does not go to ${msg.zone}. Choose ${SHOT_ZONES[msg.shot].join(' or ')}.`);
+  }
   if (msg.type === 'ball') return addBall(matchId, msg);
   if (msg.type === 'correction') return correctBall(matchId, msg);
   const m = await getMatchRow(matchId);
@@ -109,12 +112,12 @@ async function addBall(matchId: string, msg: Extract<FeedMessage, { type: 'ball'
     m.round_start_seq ||= 1;
     m.running = r.state.status === 'finished' ? 0 : 1;
     m.feed_at = ts;
-    await insertBall(c, matchId, seq, ts, r.ball, msg.text);
+    await insertBall(c, matchId, seq, ts, r.ball, msg.text, msg.textHi);
     await c.query('INSERT INTO feed_events (match_id, event_id, seq) VALUES (?, ?, ?)', [matchId, msg.id, seq]);
     await c.query('UPDATE matches SET state = ?, last_seq = ?, round_start_seq = ?, running = ?, feed_at = ? WHERE id = ?',
       [JSON.stringify(m.state), seq, m.round_start_seq, m.running, ts, matchId]);
     await settle(c, matchId, r);
-    const ball: Ball = { ...r.ball, seq, matchId, ts, commentary: msg.text };
+    const ball: Ball = { ...r.ball, seq, matchId, ts, commentary: msg.text, commentaryHi: msg.textHi };
     return { seq, ball, view: toView(m), r };
   });
   if (!done.ball) return { seq: done.seq, duplicate: true };
@@ -124,7 +127,7 @@ async function addBall(matchId: string, msg: Extract<FeedMessage, { type: 'ball'
 
 const asInput = (b: Ball): FeedBallInput => ({
   batter: b.batter, nonStriker: b.nonStriker, bowler: b.bowler, batRuns: b.batRuns, extraType: b.extraType, extras: b.extras,
-  wicket: b.wicket, nextBatter: null, shot: b.shot || null, zone: b.zone || null, text: null,
+  wicket: b.wicket, nextBatter: null, shot: b.shot || null, zone: b.zone || null, text: null, textHi: null,
 });
 
 /**
@@ -155,7 +158,7 @@ async function correctBall(matchId: string, msg: Extract<FeedMessage, { type: 'c
       if (r.ball.innings !== b.innings) throw doesNotFit();
       s = r.state;
       steps.push(r);
-      const now: Ball = { ...r.ball, seq: b.seq, matchId, ts: b.ts, commentary: b === target ? msg.text : b.commentary };
+      const now: Ball = { ...r.ball, seq: b.seq, matchId, ts: b.ts, commentary: b === target ? msg.text : b.commentary, commentaryHi: b === target ? msg.textHi : b.commentaryHi };
       if (b === target || JSON.stringify(ballColumns(now)) !== JSON.stringify(ballColumns(b))) changed.push(now);
     }
     // An earlier ball does not change who is at the crease now.
@@ -169,7 +172,7 @@ async function correctBall(matchId: string, msg: Extract<FeedMessage, { type: 'c
     m.state = s;
     m.feed_at = Date.now();
 
-    for (const b of changed) await c.query('UPDATE balls SET ? WHERE match_id = ? AND seq = ?', [{ ...ballColumns(b), commentary: b.commentary }, matchId, b.seq]);
+    for (const b of changed) await c.query('UPDATE balls SET ? WHERE match_id = ? AND seq = ?', [{ ...ballColumns(b), commentary: b.commentary, commentary_hi: b.commentaryHi }, matchId, b.seq]);
     await c.query('INSERT INTO feed_events (match_id, event_id, seq) VALUES (?, ?, ?)', [matchId, msg.id, target.seq]);
     await c.query('UPDATE matches SET state = ?, running = ?, feed_at = ? WHERE id = ?', [JSON.stringify(s), m.running, m.feed_at, matchId]);
     await c.query('UPDATE predictions SET points = NULL, actual_runs = NULL WHERE match_id = ?', [matchId]);

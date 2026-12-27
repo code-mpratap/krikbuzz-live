@@ -120,7 +120,7 @@ export function startHub(server: Server) {
     }
     if (msg.type === 'commentary') {
       const b = recent.get(matchId)?.find((x) => x.seq === msg.seq);
-      if (b) b.commentary = msg.text as string;
+      if (b) Object.assign(b, { commentary: msg.text, commentaryHi: msg.textHi });
     }
     for (const f of rooms.get(matchId) ?? []) send(f, json);
   });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { plainLine, type Lang } from '../../shared/commentary.ts';
 import { buildScorecard, oversText, type InningsCard } from '../../shared/cricket.ts';
 import type { Ball, MatchView } from '../../shared/types.ts';
 import { api, type Session } from './api.ts';
@@ -178,6 +179,8 @@ function RunRace({ m, cards }: { m: MatchView; cards: InningsCard[] }) {
 
 function Feed({ data, session, onStarted }: { data: MatchData; session: Session | null; onStarted: () => void }) {
   const [all, setAll] = useState(false);
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('krikbuzz.lang') === 'hi' ? 'hi' : 'en'));
+  const speak = (l: Lang) => { setLang(l); localStorage.setItem('krikbuzz.lang', l); };
   const [error, setError] = useState('');
   const m = data.match!;
   const act = async (what: 'simulate' | 'pause') => {
@@ -203,12 +206,16 @@ function Feed({ data, session, onStarted }: { data: MatchData; session: Session 
           <h2>Innings {s.innings} summary</h2><p>{s.summary}</p><ul>{s.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
         </article>
       ))}
+      <div className="langs" role="group" aria-label="Commentary language">
+        <button aria-pressed={lang === 'en'} onClick={() => speak('en')}>English</button>
+        <button aria-pressed={lang === 'hi'} onClick={() => speak('hi')} lang="hi">हिंदी</button>
+      </div>
       <ol className="feed">
         {shown.map((b) => (
           <li key={b.seq} className={b.wicket ? 'wicket' : b.batRuns === 6 ? 'six' : b.batRuns === 4 ? 'four' : ''}>
             <span className="ball-no">{b.over - 1}.{b.ballInOver}</span>
             <Chip b={b} />
-            <p>{b.commentary ?? `${b.bowler} to ${b.batter}, ${describe(b)}.`}{b.legal && b.ballInOver === 6 && <small>End of over {b.over}: {b.battingTeam} {b.score.runs}/{b.score.wickets}</small>}</p>
+            <p lang={lang}>{(lang === 'hi' ? b.commentaryHi : b.commentary) ?? plainLine(b, lang)}{b.legal && b.ballInOver === 6 && <small>{lang === 'hi' ? `ओवर ${b.over} समाप्त` : `End of over ${b.over}`}: {b.battingTeam} {b.score.runs}/{b.score.wickets}</small>}</p>
           </li>
         ))}
       </ol>

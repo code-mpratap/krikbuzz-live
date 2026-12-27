@@ -144,7 +144,9 @@ export async function initDb() {
   pool = mysql.createPool({ ...base, database, connectionLimit: 20, charset: 'utf8mb4', timezone: 'Z' });
   for (const sql of TABLES) await pool.query(sql);
   // Added after the first release, so existing databases need it too.
-  await pool.query('ALTER TABLE matches ADD COLUMN feed_at BIGINT NOT NULL DEFAULT 0').catch((e) => { if (e.code !== 'ER_DUP_FIELDNAME') throw e; });
+  for (const sql of ['ALTER TABLE matches ADD COLUMN feed_at BIGINT NOT NULL DEFAULT 0', 'ALTER TABLE balls ADD COLUMN commentary_hi VARCHAR(400) NULL']) {
+    await pool.query(sql).catch((e) => { if (e.code !== 'ER_DUP_FIELDNAME') throw e; });
+  }
 }
 
 export async function rows<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {

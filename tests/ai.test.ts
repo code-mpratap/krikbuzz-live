@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { answerFrom, findPlayer, keywordPlan } from '../server/ai/ask.ts';
-import { commentaryFor, fill, validLine } from '../server/ai/commentary.ts';
+import { commentaryFor, validLine } from '../server/ai/commentary.ts';
+import { fill, plainLine, withPlace, ZONES_HI } from '../shared/commentary.ts';
+import { HINDI } from '../shared/hindi.ts';
+import { SHOT_ZONES, SHOTS, ZONES } from '../shared/engine.ts';
 import { locallyBlocked } from '../server/ai/moderation.ts';
 import { withinBudget } from '../server/ai/llm.ts';
 import { inningsFacts, isGrounded } from '../server/ai/summary.ts';
@@ -35,6 +38,42 @@ describe('ask the match', () => {
   it('matches players by either name, never by part of a word', () => {
     expect(findPlayer('how is Kelkar doing', players)).toBe('Arnav Kelkar');
     expect(findPlayer('who won the match', players)).toBeNull();
+  });
+});
+
+describe('commentary in two languages', () => {
+  const ball = { ...balls[0], batter: 'Asha A', nonStriker: 'Asha B', bowler: 'Bela K', extraType: null, extras: 0, wicket: null, commentary: null };
+  it('says the same place as the ground shows, in both', () => {
+    for (const zone of ZONES) for (const batRuns of [1, 2, 3, 4, 5, 6]) {
+      const b = { ...ball, batRuns, runs: batRuns, zone, shot: '' };
+      expect(plainLine(b, 'en').toLowerCase()).toContain(zone);
+      expect(plainLine(b, 'hi')).toContain(ZONES_HI[zone]);
+      expect(withPlace('{batter} finds a gap', b, 'en').toLowerCase()).toContain(zone);
+    }
+    expect(plainLine({ ...ball, batRuns: 6, runs: 6, zone: 'long-on', shot: '' }, 'hi')).toBe('छक्का! Asha A ने गेंद लॉन्ग ऑन के ऊपर से पार भेजी।');
+  });
+  it('covers every ball the match can produce, with nothing left to fill', () => {
+    for (const b of balls) for (const lang of ['en', 'hi'] as const) expect(commentaryFor(b, lang).text).not.toMatch(/[{}]|undefined/);
+    for (const kind of ['bowled', 'caught', 'lbw', 'stumped', 'run out'] as const) {
+      expect(plainLine({ ...ball, batRuns: 0, runs: 0, zone: '', shot: '', wicket: { kind, playerOut: 'Asha A', fielder: 'Bela C' } }, 'hi')).toMatch(/Asha A/);
+    }
+  });
+  it('rejects AI lines that name a place, a count or a result of their own', () => {
+    expect(validLine('4|cover drive', '{batter} threads it through the covers for four')).toBe(true);
+    expect(validLine('4|pull shot', '{batter} pulls it over long-on for four')).toBe(false);
+    expect(validLine('1|pushed for a single', '{batter} flicks it fine and jogs a single')).toBe(false);
+  });
+  it('has Hindi lines for every shot, and never a different place', () => {
+    const keys = Object.entries(SHOTS).flatMap(([s, shots]) => shots.map((x) => `${s}|${x}`));
+    expect(Object.keys(HINDI).sort()).toEqual(keys.sort());
+    for (const [key, lines] of Object.entries(HINDI)) for (const line of lines) {
+      for (const [zone, hindi] of Object.entries(ZONES_HI)) if (!key.includes(zone)) expect(line, key).not.toContain(hindi);
+      expect(line.replace(/\{(batter|bowler|fielder|zone)\}/g, '')).not.toMatch(/[{}\d]/);
+    }
+  });
+  it('every shot that has set places uses real ones', () => {
+    const known = Object.values(SHOTS).flat();
+    for (const [shot, zones] of Object.entries(SHOT_ZONES)) { expect(known).toContain(shot); for (const z of zones) expect(ZONES).toContain(z); }
   });
 });
 

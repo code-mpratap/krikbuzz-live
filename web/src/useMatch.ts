@@ -43,7 +43,7 @@ function reduce(s: MatchData, a: Action): MatchData {
       const sameRound = !last || last.round === ball.round;
       return { ...s, match: match ?? s.match, balls: sameRound ? [...s.balls, ball] : [ball], heardAt: heard(match, s.heardAt) };
     }
-    case 'commentary': return { ...s, balls: s.balls.map((b) => (b.seq === m.seq ? { ...b, commentary: m.text } : b)) };
+    case 'commentary': return { ...s, balls: s.balls.map((b) => (b.seq === m.seq ? { ...b, commentary: m.text, commentaryHi: m.textHi } : b)) };
     case 'snapshot': return { ...s, match: m.match, heardAt: heard(m.match, s.heardAt) };
     case 'feed': return { ...s, heardAt: Date.now() - m.quietMs };
     case 'correction': {

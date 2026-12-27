@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { buildScorecard } from '../../shared/cricket.ts';
-import { SHOTS, situationOf, ZONES } from '../../shared/engine.ts';
+import { SHOT_ZONES, SHOTS, situationOf, ZONES } from '../../shared/engine.ts';
 import type { Ball, ExtraType, MatchView, WicketKind } from '../../shared/types.ts';
 import { api } from './api.ts';
 
@@ -60,6 +60,10 @@ export function Scorer({ m, balls }: { m: MatchView; balls: Ball[] }) {
   const onlyExtras = f.extraType !== '' && f.extraType !== 'noball';
   const batRuns = onlyExtras || (f.kind && f.kind !== 'run out') ? 0 : f.batRuns;
   const shots = SHOTS[situationOf({ batRuns, extraType: f.extraType || null, wicket })] ?? [];
+  // A cover drive goes to cover: the drawing and the words then always point the same way.
+  const shot = shots.includes(f.shot) ? f.shot : '';
+  const zones = SHOT_ZONES[shot] ?? ZONES;
+  const zone = zones.length === 1 ? zones[0] : zones.includes(f.zone) ? f.zone : '';
   const waiting = batting.players.filter((p) => !out.has(p) && p !== who.batter && p !== who.nonStriker);
 
   const submit = async (e: FormEvent) => {
@@ -70,7 +74,7 @@ export function Scorer({ m, balls }: { m: MatchView; balls: Ball[] }) {
       await api(`/matches/${m.id}/feed`, { body: {
         type: fixing ? 'correction' : 'ball', id: eventId, ...(fixing ? { seq: last!.seq } : {}), ...who, batRuns,
         extraType: f.extraType || null, extras: f.extraType ? f.extras : 0, wicket, nextBatter: wicket && f.nextBatter ? f.nextBatter : null,
-        shot: shots.includes(f.shot) ? f.shot : null, zone: f.zone || null,
+        shot: shot || null, zone: zone || null,
       } });
     } catch (err) { setError((err as Error).message); }
     setBusy(false);
@@ -101,8 +105,8 @@ export function Scorer({ m, balls }: { m: MatchView; balls: Ball[] }) {
         {f.kind === 'run out' && pick('Who is out', f.playerOut || who.batter, (playerOut) => setF((x) => ({ ...x, playerOut })), [who.batter, who.nonStriker])}
         {['caught', 'stumped', 'run out'].includes(f.kind) && pick('Fielder', f.fielder, (fielder) => setF((x) => ({ ...x, fielder })), bowling.players, 'Choose')}
         {f.kind && waiting.length > 0 && pick('New batter', f.nextBatter, (nextBatter) => setF((x) => ({ ...x, nextBatter })), waiting, 'Next in the order')}
-        {pick('How (optional)', shots.includes(f.shot) ? f.shot : '', (shot) => setF((x) => ({ ...x, shot })), shots, 'Not given')}
-        {pick('Where (optional)', f.zone, (zone) => setF((x) => ({ ...x, zone })), ZONES, 'Not given')}
+        {pick('How (optional)', shot, (shot) => setF((x) => ({ ...x, shot })), shots, 'Not given')}
+        {pick('Where (optional)', zone, (zone) => setF((x) => ({ ...x, zone })), zones, zones.length === 1 ? undefined : 'Not given')}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">

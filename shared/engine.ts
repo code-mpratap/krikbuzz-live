@@ -30,7 +30,7 @@ export const SHOTS: Record<string, string[]> = {
 export const ZONES = ['cover', 'point', 'third man', 'mid-off', 'mid-on', 'midwicket', 'square leg', 'fine leg', 'long-on', 'long-off'];
 
 /** Where each shot can go. Anything not listed can go anywhere. */
-const SHOT_ZONES: Record<string, string[]> = {
+export const SHOT_ZONES: Record<string, string[]> = {
   'nudged off the pads': ['midwicket', 'square leg', 'fine leg'],
   'driven to the sweeper': ['cover', 'point'],
   'clipped away for a couple': ['midwicket', 'square leg'],
@@ -81,7 +81,7 @@ export const initialState = (teams: Team[], opts: { oversLimit: number; loop: bo
 
 export interface Step {
   state: MatchState;
-  ball: Omit<Ball, 'seq' | 'matchId' | 'ts' | 'commentary'>;
+  ball: Omit<Ball, 'seq' | 'matchId' | 'ts' | 'commentary' | 'commentaryHi'>;
   overDone: (OverSlot & { runs: number }) | null;
   inningsDone: { round: number; innings: number } | null;
   newRound: boolean;

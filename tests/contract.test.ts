@@ -337,7 +337,7 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
       const bad = [
         { batter: B[0] }, { nonStriker: A[0] }, { bowler: A[3] }, { extras: 2 }, { extraType: 'wide', extras: 0 }, { extraType: 'bye', extras: 1, batRuns: 2 },
         { wicket: { kind: 'caught', playerOut: A[0] } }, { wicket: { kind: 'bowled', playerOut: A[1] } }, { wicket: { kind: 'bowled', playerOut: A[0] }, extraType: 'noball', extras: 1 },
-        { nextBatter: A[2] }, { shot: 'cover drive', batRuns: 6 },
+        { nextBatter: A[2] }, { shot: 'cover drive', batRuns: 6 }, { shot: 'cover drive', batRuns: 4, zone: 'long-on' },
       ];
       for (const b of bad) expect((await send(b)).status, JSON.stringify(b)).toBe(422);
       expect(await stored()).toHaveLength(0);
@@ -346,6 +346,7 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
       expect((await send({ nonStriker: A[1] })).status).toBe(422);
       await wait(200);
       expect((await stored())[0].commentary).toContain(`${A[1]} short of the crease`);
+      expect((await stored())[0].commentaryHi).toContain(`${A[1]} को क्रीज़ से बाहर`);
       expect((await send({ nonStriker: A[5], extraType: 'wide', extras: 5, text: 'Down leg and away to the rope.' })).status).toBe(200);
       expect((await stored())[1]).toMatchObject({ commentary: 'Down leg and away to the rope.', runs: 5, legal: false });
     });

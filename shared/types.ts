@@ -29,6 +29,7 @@ export interface Ball {
   zone: string;
   score: { runs: number; wickets: number; legalBalls: number; overs: string; runRate: number; target: number | null };
   commentary: string | null;
+  commentaryHi?: string | null;
   ts: number;
 }
 
