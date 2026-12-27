@@ -46,7 +46,7 @@ npm run loadtest -- https://your-app 50 30
 
 ## Deploy
 
-The `Dockerfile` builds one service that serves the web app, API and WebSocket. On Railway: add a MySQL service, deploy this repository, then set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `GROQ_API_KEY`.
+The `Dockerfile` builds one service that serves the web app, API and WebSocket. On Railway: add a MySQL service, deploy this repository, then set `DATABASE_URL` (the private `mysql.railway.internal` address), `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `GROQ_API_KEY`.
 
 ## API
 
