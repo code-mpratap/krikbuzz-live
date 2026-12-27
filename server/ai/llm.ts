@@ -7,7 +7,7 @@ const e = process.env;
 /** Tried in order. Each one is an OpenAI-compatible endpoint, so adding a provider is one line. */
 const providers: Provider[] = [
   { name: 'groq', url: 'https://api.groq.com/openai/v1', key: e.GROQ_API_KEY, fast: e.GROQ_FAST_MODEL ?? 'openai/gpt-oss-20b', smart: e.GROQ_SMART_MODEL ?? 'openai/gpt-oss-120b' },
-  { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: e.GEMINI_API_KEY, fast: e.GEMINI_MODEL ?? 'gemini-flash-latest', smart: e.GEMINI_MODEL ?? 'gemini-flash-latest' },
+  { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: e.GEMINI_API_KEY, fast: e.GEMINI_MODEL ?? 'gemini-flash-lite-latest', smart: e.GEMINI_MODEL ?? 'gemini-flash-lite-latest' },
   { name: 'custom', url: e.LLM_BASE_URL ?? '', key: e.LLM_API_KEY, fast: e.LLM_MODEL ?? '', smart: e.LLM_MODEL ?? '' },
 ].filter((p) => p.key && p.url).map((p) => ({ ...p, key: p.key!, blockedUntil: {} }));
 
@@ -33,13 +33,13 @@ export async function askJson(opts: { system: string; user: string; tier: 'fast'
       const res = await fetch(`${p.url}/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}` },
-        signal: AbortSignal.timeout(opts.timeoutMs),
+        signal: AbortSignal.timeout(opts.timeoutMs + (p.name === 'gemini' ? 4000 : 0)), // Gemini usually needs 3 to 4 seconds.
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: opts.system }, { role: 'user', content: opts.user }],
           response_format: { type: 'json_object' },
           max_tokens: opts.maxTokens ?? 1000,
-          ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
+          ...(model.includes('gpt-oss') || p.name === 'gemini' ? { reasoning_effort: 'low' } : {}),
         }),
       });
       if (res.status === 429) {
