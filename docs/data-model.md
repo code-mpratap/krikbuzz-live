@@ -13,4 +13,5 @@ Defined in `server/db.ts`. A match has rounds, a round has two innings. The demo
 - **ai_cache:** earlier moderation and question-routing results.
 - **innings_summaries:** one per innings.
 - **push_subscriptions:** browsers that asked for wicket alerts, per match.
+- **feed_events:** one row per message about a real match, so a repeated message counts once.
 - **settings:** the key pair used to sign push messages.
