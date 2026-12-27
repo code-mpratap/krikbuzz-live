@@ -6,10 +6,20 @@ export class ApiError extends Error {
 export interface Session { token: string; user: User }
 
 const KEY = 'krikbuzz.session';
+/** Each tab keeps its own login, so a fan and an admin can be open side by side. A new tab starts with the latest one. */
 export const loadSession = (): Session | null => {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
+  try {
+    const mine = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? 'null';
+    sessionStorage.setItem(KEY, mine);
+    return JSON.parse(mine);
+  } catch { return null; }
 };
-export const saveSession = (s: Session | null) => (s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY));
+export const saveSession = (s: Session | null) => {
+  const before = sessionStorage.getItem(KEY);
+  sessionStorage.setItem(KEY, JSON.stringify(s)); // "null" after logging out, so this tab does not pick up another tab's login.
+  if (s) localStorage.setItem(KEY, JSON.stringify(s));
+  else if (localStorage.getItem(KEY) === before) localStorage.removeItem(KEY);
+};
 
 export async function api<T>(path: string, opts: { body?: unknown; method?: string } = {}): Promise<T> {
   const token = loadSession()?.token;

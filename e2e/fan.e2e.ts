@@ -139,3 +139,18 @@ test('an admin lands on the admin dashboard and can pause a match', async ({ pag
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'New match' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('two tabs of one browser can hold two different logins', async ({ page, context }) => {
+  await page.goto('/');
+  const first = await signUp(page);
+  const other = await context.newPage();
+  await other.goto('/dashboard');
+  await expect(other.getByRole('heading', { name: `${first}'s dashboard` })).toBeVisible(); // A new tab starts with the latest login.
+  await other.getByRole('button', { name: 'Log out' }).click();
+  const second = await signUp(other);
+  await expect(other.getByRole('heading', { name: `${second}'s dashboard` })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: `${first}'s dashboard` })).toBeVisible();
+  await other.reload();
+  await expect(other.getByRole('heading', { name: `${second}'s dashboard` })).toBeVisible();
+});
