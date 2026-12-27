@@ -20,8 +20,12 @@ const server = createServer(createApp());
 const closeHub = startHub(server);
 setHooks({
   onBall: (ball) => {
-    commentOn(ball);
+    if (!ball.commentary) commentOn(ball); // A data feed can bring its own words.
     notifyWicket(ball).catch(logError('push'));
+  },
+  onCorrection: (ball, newWicket) => {
+    if (!ball.commentary) commentOn(ball);
+    if (newWicket) notifyWicket(ball).catch(logError('push'));
   },
   onInningsEnd: (id, round, innings) => { summarise(id, round, innings).catch(logError('summary')); },
 });

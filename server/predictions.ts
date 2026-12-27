@@ -7,9 +7,9 @@ import { HttpError } from './errors.ts';
 export async function predict(matchId: string, userId: number, innings: number, over: number, bucket: Bucket) {
   return tx(async (c) => {
     // FOR SHARE blocks the simulator (FOR UPDATE) until we commit, so the over cannot start between this check and the insert.
-    const [found] = await c.query<(RowDataPacket & { state: MatchState })[]>('SELECT state FROM matches WHERE id = ? FOR SHARE', [matchId]);
+    const [found] = await c.query<(RowDataPacket & { state: MatchState; running: number })[]>('SELECT state, running FROM matches WHERE id = ? FOR SHARE', [matchId]);
     if (!found[0]) throw new HttpError(404, 'NO_SUCH_MATCH', 'There is no match with this id.');
-    const open = nextOverSlot(found[0].state);
+    const open = nextOverSlot(found[0].state, !!found[0].running);
     if (!open || open.innings !== innings || open.over !== over) {
       throw new HttpError(409, 'OVER_LOCKED', open
         ? `Predictions are open only for innings ${open.innings}, over ${open.over}.`

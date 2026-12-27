@@ -23,6 +23,24 @@ const FALLBACK: Record<string, string> = {
   stumped: 'Stumped! {fielder} is quick and {batter} is out of the crease.', 'run out': 'Run out! {fielder} finds {batter} short of the crease.',
 };
 
+/** For balls a library line would get wrong: no shot or place given, several extras, or a run out at the other end. */
+export function plainLine(b: Ball): string {
+  const n = b.extras;
+  if (b.wicket?.kind === 'run out') return `Run out! ${b.wicket.fielder} finds ${b.wicket.playerOut} short of the crease.${b.runs ? ` ${b.runs} added on that ball.` : ''}`;
+  if (b.wicket) return fill(FALLBACK[b.wicket.kind], b);
+  if (b.extraType === 'wide') return n > 1 ? `${b.bowler} strays wide and it costs ${n}.` : fill(FALLBACK.wide, b);
+  if (b.extraType === 'noball') return `${b.bowler} oversteps. No-ball.${b.batRuns ? ` ${b.batter} adds ${b.batRuns} off the bat.` : ''}${n > 1 ? ` ${n} extras in all.` : ''}`;
+  if (b.extraType === 'bye') return n > 1 ? `Past ${b.batter} and the keeper for ${n} byes.` : fill(FALLBACK.bye, b);
+  if (b.extraType === 'legbye') return n > 1 ? `Off the pads of ${b.batter} for ${n} leg byes.` : fill(FALLBACK.legbye, b);
+  if (b.zone && FALLBACK[b.batRuns || 'dot']) return fill(FALLBACK[b.batRuns || 'dot'], b);
+  return b.batRuns === 6 ? `Six! ${b.batter} clears the rope off ${b.bowler}.`
+    : b.batRuns === 4 ? `Four! ${b.batter} finds the rope off ${b.bowler}.`
+    : `${b.bowler} to ${b.batter}, ${b.batRuns === 0 ? 'no run' : b.batRuns === 1 ? 'a single' : `${b.batRuns} runs`}.`;
+}
+/** True when the ball is one the reusable lines describe correctly. */
+const ordinary = (b: Ball) => !!b.shot && b.extras <= 1 && !(b.extraType === 'noball' && b.batRuns > 0)
+  && !(b.wicket && (b.runs > 0 || b.wicket.playerOut !== b.batter));
+
 const keyOf = (b: Ball) => `${situationOf(b)}|${b.shot}`;
 const allKeys = Object.entries(SHOTS).flatMap(([s, shots]) => shots.map((shot) => `${s}|${shot}`));
 const WICKETS = ['bowled', 'caught', 'lbw', 'stumped', 'run out'];
@@ -49,16 +67,14 @@ export const fill = (line: string, b: Ball) =>
 
 export function commentaryFor(b: Ball): { text: string; source: 'ai' | 'template' } {
   const key = keyOf(b);
-  // A no-ball can also go for runs, which a library line would not mention.
-  const lines = b.extraType === 'noball' && b.batRuns > 0 ? [] : library.get(key) ?? [];
+  const lines = ordinary(b) ? (library.get(key) ?? []).filter((l) => b.zone || !l.includes('{zone}')) : [];
   const fresh = lines.filter((l) => l !== lastUsed.get(key));
   const line = fresh[Math.floor(Math.random() * fresh.length)] ?? lines[0];
   if (line) {
     lastUsed.set(key, line);
     return { text: fill(line, b), source: 'ai' };
   }
-  const extra = b.extraType === 'noball' && b.batRuns > 0 ? ` {batter} adds ${b.batRuns} off the bat.` : '';
-  return { text: fill(FALLBACK[situationOf(b)] + extra, b), source: 'template' };
+  return { text: plainLine(b), source: 'template' };
 }
 
 /** Runs after the ball has already gone out, so a slow database or model can never delay the feed. */

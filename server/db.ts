@@ -108,6 +108,14 @@ const TABLES = [
     CONSTRAINT push_match FOREIGN KEY (match_id) REFERENCES matches(id),
     CONSTRAINT push_user FOREIGN KEY (user_id) REFERENCES users(id)
   )`,
+  // One row per message from a scorer or data feed. The key is what stops a repeated message from counting twice.
+  `CREATE TABLE IF NOT EXISTS feed_events (
+    match_id VARCHAR(40) NOT NULL,
+    event_id VARCHAR(80) NOT NULL,
+    seq INT UNSIGNED NOT NULL,
+    PRIMARY KEY (match_id, event_id),
+    CONSTRAINT feed_match FOREIGN KEY (match_id) REFERENCES matches(id)
+  )`,
   `CREATE TABLE IF NOT EXISTS innings_summaries (
     match_id VARCHAR(40) NOT NULL,
     round_no INT UNSIGNED NOT NULL,
@@ -135,6 +143,8 @@ export async function initDb() {
   await admin.end();
   pool = mysql.createPool({ ...base, database, connectionLimit: 20, charset: 'utf8mb4', timezone: 'Z' });
   for (const sql of TABLES) await pool.query(sql);
+  // Added after the first release, so existing databases need it too.
+  await pool.query('ALTER TABLE matches ADD COLUMN feed_at BIGINT NOT NULL DEFAULT 0').catch((e) => { if (e.code !== 'ER_DUP_FIELDNAME') throw e; });
 }
 
 export async function rows<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {

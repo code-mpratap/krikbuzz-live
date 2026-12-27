@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { battingIndex, nextOverSlot, oversText, runRate } from '../shared/cricket.ts';
-import { initialState, step } from '../shared/engine.ts';
+import { initialState, step, type Step } from '../shared/engine.ts';
 import { CHARGERS, COMETS, FALCONS, FORTS, METEORS, NAWABS, RHINOS, TIDES } from '../shared/teams.ts';
 import type { Ball, MatchState, MatchView, Team } from '../shared/types.ts';
 import { publish } from './bus.ts';
@@ -12,7 +12,7 @@ import { leaderboard, settleOver, voidUnbowledOvers } from './predictions.ts';
 
 export interface MatchRow {
   id: string; title: string; venue: string; teams: Team[]; state: MatchState;
-  running: number; last_seq: number; round_start_seq: number; next_ball_at: number;
+  running: number; last_seq: number; round_start_seq: number; next_ball_at: number; feed_at: number;
 }
 
 export async function seedMatches() {
@@ -37,7 +37,8 @@ export function toView(m: MatchRow): MatchView {
     score: { runs: s.inn.runs, wickets: s.inn.wickets, overs: oversText(s.inn.legal), runRate: runRate(s.inn.runs, s.inn.legal) },
     striker: s.inn.striker, nonStriker: s.inn.nonStriker, bowler: s.inn.bowler,
     firstInnings: s.firstInnings && { runs: s.firstInnings.runs, wickets: s.firstInnings.wickets, overs: oversText(s.firstInnings.legal) },
-    target: s.target, result: s.result, nextOver: nextOverSlot(s),
+    target: s.target, result: s.result, nextOver: nextOverSlot(s, !!m.running),
+    feed: s.feed ? { quietMs: Math.max(0, Date.now() - m.feed_at) } : null, revision: s.revision ?? 0,
   };
 }
 
@@ -48,7 +49,7 @@ export async function getMatchRow(id: string): Promise<MatchRow> {
   return m;
 }
 
-const toBall = (r: any): Ball => ({
+export const toBall = (r: any): Ball => ({
   type: 'ball', seq: r.seq, matchId: r.match_id, round: r.round_no, innings: r.innings, over: r.over_no, ballInOver: r.ball_in_over,
   legal: !!r.legal, battingTeam: r.batting_team, batter: r.batter, nonStriker: r.non_striker, bowler: r.bowler,
   batRuns: r.bat_runs, extras: r.extras, extraType: r.extra_type, runs: r.bat_runs + r.extras,
@@ -65,18 +66,29 @@ export async function ballsSince(matchId: string, since: number, limit?: number)
 export const roundBalls = async (matchId: string, round: number) =>
   (await rows('SELECT * FROM balls WHERE match_id = ? AND round_no = ? ORDER BY seq', [matchId, round])).map(toBall);
 
-type Hooks = { onBall: (b: Ball) => void; onInningsEnd: (matchId: string, round: number, innings: number) => void };
+type NewBall = Omit<Ball, 'seq' | 'matchId' | 'ts' | 'commentary'>;
+export const ballColumns = (b: NewBall) => ({
+  round_no: b.round, innings: b.innings, over_no: b.over, ball_in_over: b.ballInOver, legal: b.legal,
+  batting_team: b.battingTeam, batter: b.batter, non_striker: b.nonStriker, bowler: b.bowler, bat_runs: b.batRuns, extras: b.extras,
+  extra_type: b.extraType, wicket_kind: b.wicket?.kind ?? null, player_out: b.wicket?.playerOut ?? null, fielder: b.wicket?.fielder ?? null,
+  shot: b.shot, zone: b.zone, total_runs: b.score.runs, total_wickets: b.score.wickets, total_legal: b.score.legalBalls, target: b.score.target,
+});
+export const insertBall = (c: PoolConnection, matchId: string, seq: number, ts: number, b: NewBall, commentary: string | null = null) =>
+  c.query('INSERT INTO balls SET ?', [{ match_id: matchId, seq, ts, commentary, ...ballColumns(b) }]);
+
+type Hooks = { onBall: (b: Ball) => void; onCorrection: (b: Ball, newWicket: boolean) => void; onInningsEnd: (matchId: string, round: number, innings: number) => void };
 
 /**
  * Bowls the next ball if it is due. Returns the wait before the next one, or null when the match has stopped.
  * The row lock makes this safe on any number of instances: whoever gets the lock first bowls, the rest see it is not due.
  */
-async function tick(matchId: string, hooks: Hooks): Promise<number | null> {
+async function tick(matchId: string): Promise<number | null> {
   const done = await tx(async (c) => {
     const [found] = await c.query<(RowDataPacket & MatchRow & { now_ms: number })[]>(
       'SELECT *, CAST(UNIX_TIMESTAMP(NOW(3)) * 1000 AS SIGNED) AS now_ms FROM matches WHERE id = ? FOR UPDATE', [matchId]);
     const m = found[0];
-    if (!m?.running) return { wait: null };
+    // Real matches get their balls from server/feed.ts.
+    if (!m?.running || m.state.feed) return { wait: null };
     if (m.next_ball_at > m.now_ms) return { wait: m.next_ball_at - m.now_ms };
 
     const r = step(m.state, m.teams, Math.random);
@@ -91,13 +103,7 @@ async function tick(matchId: string, hooks: Hooks): Promise<number | null> {
     if (m.round_start_seq === 0) m.round_start_seq = 1;
     m.running = r.state.status === 'finished' && !r.state.loop ? 0 : 1;
 
-    await c.query('INSERT INTO balls SET ?', [{
-      match_id: matchId, seq, round_no: b.round, innings: b.innings, over_no: b.over, ball_in_over: b.ballInOver, legal: b.legal,
-      batting_team: b.battingTeam, batter: b.batter, non_striker: b.nonStriker, bowler: b.bowler, bat_runs: b.batRuns, extras: b.extras,
-      extra_type: b.extraType, wicket_kind: b.wicket?.kind ?? null, player_out: b.wicket?.playerOut ?? null, fielder: b.wicket?.fielder ?? null,
-      shot: b.shot, zone: b.zone, total_runs: b.score.runs, total_wickets: b.score.wickets, total_legal: b.score.legalBalls,
-      target: b.score.target, ts: m.now_ms,
-    }]);
+    await insertBall(c, matchId, seq, m.now_ms, b);
     await c.query('UPDATE matches SET state = ?, last_seq = ?, round_start_seq = ?, running = ?, next_ball_at = ? WHERE id = ?',
       [JSON.stringify(m.state), seq, m.round_start_seq, m.running, due, matchId]);
     if (r.overDone) await settleOver(c, matchId, r.overDone);
@@ -107,20 +113,25 @@ async function tick(matchId: string, hooks: Hooks): Promise<number | null> {
     return { wait: m.running ? due - m.now_ms : null, ball, view: toView(m), overDone: r.overDone, inningsDone: r.inningsDone };
   });
 
-  if (done.ball) {
-    publish(matchId, { ...done.ball, match: done.view });
-    hooks.onBall(done.ball);
-    if (done.inningsDone) hooks.onInningsEnd(matchId, done.inningsDone.round, done.inningsDone.innings);
-    if (done.overDone) {
-      publish(matchId, { type: 'over_result', ...done.overDone });
-      leaderboard(matchId).then((lb) => publish(matchId, { type: 'leaderboard', leaderboard: lb })).catch((e) => console.error('leaderboard:', e.message));
-    }
-  }
+  if (done.ball) broadcastBall(done.ball, done.view, done.overDone, done.inningsDone);
   return done.wait;
 }
 
+/** Call after the ball is committed. */
+export function broadcastBall(ball: Ball, view: MatchView, overDone: Step['overDone'], inningsDone: Step['inningsDone']) {
+  publish(ball.matchId, { ...ball, match: view });
+  hooks.onBall(ball);
+  if (inningsDone) hooks.onInningsEnd(ball.matchId, inningsDone.round, inningsDone.innings);
+  if (overDone) {
+    publish(ball.matchId, { type: 'over_result', ...overDone });
+    publishLeaderboard(ball.matchId);
+  }
+}
+export const publishLeaderboard = (matchId: string) =>
+  void leaderboard(matchId).then((lb) => publish(matchId, { type: 'leaderboard', leaderboard: lb })).catch((e) => console.error('leaderboard:', e.message));
+
 const loops = new Map<string, NodeJS.Timeout | null>();
-let hooks: Hooks = { onBall: () => {}, onInningsEnd: () => {} };
+export let hooks: Hooks = { onBall: () => {}, onCorrection: () => {}, onInningsEnd: () => {} };
 export const setHooks = (h: Hooks) => { hooks = h; };
 
 export function runMatch(matchId: string) {
@@ -128,7 +139,7 @@ export function runMatch(matchId: string) {
   const next = async () => {
     let wait: number | null;
     try {
-      wait = await tick(matchId, hooks);
+      wait = await tick(matchId);
     } catch (e) {
       console.error(`tick ${matchId}:`, (e as Error).message);
       wait = 500;
@@ -150,8 +161,9 @@ export function stopMatches() {
 
 /** Admin: start a match. A live match is left alone; a completed one starts a new round. */
 export async function simulate(matchId: string) {
-  await getMatchRow(matchId);
-  const r = await run('UPDATE matches SET running = 1 WHERE id = ? AND running = 0', [matchId]);
+  const { state } = await getMatchRow(matchId);
+  if (state.feed && state.status === 'finished') throw new HttpError(409, 'MATCH_OVER', 'This match is over. Create a new one to score another.');
+  const r = await run('UPDATE matches SET running = 1, feed_at = ? WHERE id = ? AND running = 0', [Date.now(), matchId]);
   runMatch(matchId);
   return { started: r.affectedRows > 0, match: await announce(matchId) };
 }
@@ -174,15 +186,15 @@ export async function pause(matchId: string) {
 const MAX_RUNNING = 12;
 
 /** Admin: create a match from two elevens. The first team bats first. */
-export async function createMatch(input: { teams: Team[]; venue: string; oversLimit: number; start: boolean }) {
-  const { teams, venue, oversLimit, start } = input;
+export async function createMatch(input: { teams: Team[]; venue: string; oversLimit: number; start: boolean; feed: boolean }) {
+  const { teams, venue, oversLimit, start, feed } = input;
   if (start) {
     const [{ n }] = await rows('SELECT COUNT(*) AS n FROM matches WHERE running = 1');
     if (n >= MAX_RUNNING) throw new HttpError(409, 'TOO_MANY_LIVE', `${MAX_RUNNING} matches are already live. Pause one first, or create this one without starting it.`);
   }
   const id = `${teams.map((t) => t.short.toLowerCase()).join('-')}-${randomBytes(3).toString('hex')}`;
-  await run('INSERT INTO matches (id, title, venue, teams, state, running) VALUES (?, ?, ?, ?, ?, ?)',
-    [id, `${teams[0].name} vs ${teams[1].name}`, venue, JSON.stringify(teams), JSON.stringify(initialState(teams, { oversLimit, loop: false })), start]);
+  await run('INSERT INTO matches (id, title, venue, teams, state, running, feed_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [id, `${teams[0].name} vs ${teams[1].name}`, venue, JSON.stringify(teams), JSON.stringify(initialState(teams, { oversLimit, loop: false, feed })), start, Date.now()]);
   if (start) runMatch(id);
   return toView(await getMatchRow(id));
 }

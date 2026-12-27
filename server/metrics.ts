@@ -22,10 +22,14 @@ export function recordBallGap(ms: number) {
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
+/** Compares the request's bearer token with ours without giving away, by timing, how much of it was right. */
+export const sameSecret = (req: Request, secret: string) =>
+  timingSafeEqual(digest(req.get('authorization') ?? ''), digest(`Bearer ${secret}`));
+
 /** Numbers for Prometheus. They are not public: in production a token is needed, and without one set the page does not exist. */
 export async function metricsPage(req: Request, res: Response) {
   if (!config.metricsToken && config.production) throw new HttpError(404, 'NOT_FOUND', 'Not found.');
-  if (config.metricsToken && !timingSafeEqual(digest(req.get('authorization') ?? ''), digest(`Bearer ${config.metricsToken}`))) {
+  if (config.metricsToken && !sameSecret(req, config.metricsToken)) {
     throw new HttpError(401, 'UNAUTHORIZED', 'A metrics token is needed.');
   }
   res.set({ 'Content-Type': register.contentType, 'Cache-Control': 'no-store' }).send(await register.metrics());

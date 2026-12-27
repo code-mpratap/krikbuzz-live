@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { Ball } from '../shared/types.ts';
+import type { Ball, MatchView } from '../shared/types.ts';
 import { subscribe } from './bus.ts';
 import { connectedFans, recordBallGap } from './metrics.ts';
 import { ballsSince, getMatchRow, toView } from './matches.ts';
@@ -24,6 +24,9 @@ const recent = new Map<string, Ball[]>();
 
 /** Fans connected to this instance. */
 export const hasFans = (matchId: string) => (rooms.get(matchId)?.size ?? 0) > 0;
+
+/** Each match's correction count, so memory that missed a correction is not used. */
+const revisions = new Map<string, number>();
 
 const send = (f: Fan, data: string) => {
   if (f.ws.readyState !== WebSocket.OPEN) return;
@@ -59,8 +62,12 @@ async function replay(f: Fan) {
 
 function onBall(ball: Ball, json: string) {
   const mem = recent.get(ball.matchId) ?? [];
+  const live = (ball as Ball & { match?: MatchView }).match;
+  if (live && (revisions.get(ball.matchId) ?? live.revision) !== live.revision) mem.length = 0;
+  if (live) revisions.set(ball.matchId, live.revision);
   if (mem.length && ball.seq !== mem[mem.length - 1].seq + 1) mem.length = 0;
-  if (mem.length) recordBallGap(ball.ts - mem[mem.length - 1].ts);
+  // Real balls are 30 to 40 seconds apart, so only the simulator is held to 3 seconds.
+  if (mem.length && !live?.feed) recordBallGap(ball.ts - mem[mem.length - 1].ts);
   const { match: _live, ...stored } = ball as Ball & { match?: unknown };
   mem.push(stored);
   if (mem.length > RECENT) mem.shift();
@@ -106,6 +113,11 @@ export function startHub(server: Server) {
   subscribe(({ matchId, msg }) => {
     const json = JSON.stringify(msg);
     if (msg.type === 'ball') return onBall(msg as unknown as Ball, json);
+    if (msg.type === 'correction') {
+      const fixed = new Map((msg.balls as Ball[]).map((b) => [b.seq, b]));
+      recent.set(matchId, (recent.get(matchId) ?? []).map((b) => fixed.get(b.seq) ?? b));
+      revisions.set(matchId, (msg.match as MatchView).revision);
+    }
     if (msg.type === 'commentary') {
       const b = recent.get(matchId)?.find((x) => x.seq === msg.seq);
       if (b) b.commentary = msg.text as string;

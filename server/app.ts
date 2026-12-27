@@ -2,15 +2,18 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
+import { SHOTS, ZONES } from '../shared/engine.ts';
 import { BUCKETS } from '../shared/types.ts';
 import { askMatch } from './ai/ask.ts';
 import { latestSummaries } from './ai/summary.ts';
 import { login, requireAdmin, requireAuth, signup } from './auth.ts';
 import { postChat, recentChat } from './chat.ts';
+import { config } from './config.ts';
 import { HttpError } from './errors.ts';
+import { receive } from './feed.ts';
 import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toView } from './matches.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
-import { metricsPage } from './metrics.ts';
+import { metricsPage, sameSecret } from './metrics.ts';
 import { pushKey, subscribeToWickets, unsubscribeFromWickets } from './push.ts';
 import { rateLimit } from './ratelimit.ts';
 
@@ -40,7 +43,29 @@ const NewMatch = z.object({
   venue: z.string().trim().min(2, 'Enter a venue.').max(80),
   oversLimit: z.number().int().min(1).max(20).default(20),
   start: z.boolean().default(false),
+  /** true: balls come from a scorer or a data feed instead of the simulator. */
+  feed: z.boolean().default(false),
 });
+const eventId = z.string().min(1).max(80);
+const FeedBall = z.object({
+  innings: z.number().int().min(1).max(2).optional(), over: z.number().int().min(1).max(20).optional(), ball: z.number().int().min(1).max(6).optional(),
+  batter: personName, nonStriker: personName, bowler: personName,
+  batRuns: z.number().int().min(0).max(6).default(0),
+  extraType: z.enum(['wide', 'noball', 'bye', 'legbye']).nullable().default(null), extras: z.number().int().min(0).max(7).default(0),
+  wicket: z.object({ kind: z.enum(['bowled', 'caught', 'lbw', 'stumped', 'run out']), playerOut: personName, fielder: personName.nullable().default(null) }).nullable().default(null),
+  nextBatter: personName.nullable().default(null),
+  shot: z.enum([...new Set(Object.values(SHOTS).flat())] as [string, ...string[]]).nullable().default(null),
+  zone: z.enum(ZONES as [string, ...string[]]).nullable().default(null),
+  text: z.string().trim().min(1).max(300).nullable().default(null),
+});
+export type FeedBallInput = z.infer<typeof FeedBall>;
+const Feed = z.discriminatedUnion('type', [
+  FeedBall.extend({ type: z.literal('ball'), id: eventId }),
+  FeedBall.extend({ type: z.literal('correction'), id: eventId, replaces: eventId.optional(), seq: z.number().int().min(1).optional() })
+    .refine((c) => (c.replaces === undefined) !== (c.seq === undefined), 'Say which ball to correct, with either replaces or seq.'),
+  z.object({ type: z.literal('heartbeat') }),
+]);
+export type FeedMessage = z.infer<typeof Feed>;
 const Subscription = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().regex(/^[\w-]{80,100}=*$/), auth: z.string().regex(/^[\w-]{16,40}=*$/) }) });
 const Endpoint = z.object({ endpoint: z.string().max(1000) });
 const Since = z.coerce.number().int().min(0).max(4_000_000_000).default(0);
@@ -108,6 +133,14 @@ export function createApp() {
     if (await rateLimit(`ask:${req.user!.id}`, 15, 60_000)) throw new HttpError(429, 'RATE_LIMITED', 'That is a lot of questions. Try again in a minute.');
     res.json(await askMatch(id(req), b.question));
   });
+  // A data company sends the feed token. A person scoring by hand is a logged-in admin.
+  const feedAuth = async (req: Request, res: Response, next: NextFunction) => {
+    if (config.feedToken && sameSecret(req, config.feedToken)) return next();
+    await requireAuth(req, res, () => {});
+    requireAdmin(req, res, next);
+  };
+  api.post('/matches/:id/feed', feedAuth, async (req, res) => { res.json(await receive(id(req), parse(Feed, req.body))); });
+
   api.get('/push/key', (_req, res) => { res.json({ key: pushKey() }); });
   api.post('/matches/:id/alerts', requireAuth, async (req, res) => {
     const s = parse(Subscription, req.body);
