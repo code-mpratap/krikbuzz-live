@@ -68,7 +68,7 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
       server = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
         stdio: ['ignore', 'inherit', 'inherit'],
         env: {
-          ...process.env, NODE_ENV: 'test', PORT: String(PORT), DATABASE_URL: dbUrl, BALL_INTERVAL_MS: '250', JWT_SECRET: 'test',
+          ...process.env, NODE_ENV: 'test', PORT: String(PORT), DATABASE_URL: dbUrl, BALL_INTERVAL_MS: '250', JWT_SECRET: 'test', METRICS_TOKEN: 'metrics-test',
           ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'admin-password', REDIS_URL: '', GROQ_API_KEY: '', GEMINI_API_KEY: '',
           LLM_BASE_URL: `http://127.0.0.1:${LLM_PORT}`, LLM_API_KEY: 'x', LLM_MODEL: 'mock',
         },
@@ -85,6 +85,29 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
 
   it('health', async () => {
     expect((await api('GET', '/api/health')).body).toEqual({ status: 'ok' });
+  });
+
+  it('metrics are not public', async () => {
+    for (const headers of [{}, { authorization: 'Bearer wrong' }] as Record<string, string>[]) {
+      const res = await fetch(`${base}/metrics`, { headers });
+      expect([401, 404]).toContain(res.status);
+      expect(await res.text()).not.toContain('krikbuzz_connected_fans');
+    }
+  });
+
+  it.skipIf(!!remote)('metrics count fans as they join and leave', async () => {
+    const read = async () => (await fetch(`${base}/metrics`, { headers: { authorization: 'Bearer metrics-test' } })).text();
+    const fans = async () => Number(/krikbuzz_connected_fans\{match="demo"\} (\d+)/.exec(await read())?.[1] ?? 0);
+    const before = await fans();
+    const c = [listen(), listen(), listen()];
+    await Promise.all(c.map((x) => x.until(() => x.seqs().length > 1)));
+    expect(await fans()).toBe(before + 3);
+    const text = await read();
+    expect(Number(/krikbuzz_ball_gap_seconds_count (\d+)/.exec(text)![1])).toBeGreaterThan(0);
+    expect(text).toContain('nodejs_eventloop_lag_max_seconds');
+    c.forEach((x) => x.ws.close());
+    for (let i = 0; i < 50 && (await fans()) !== before; i++) await wait(20);
+    expect(await fans()).toBe(before);
   });
 
   it('auth: signup, login, duplicates, wrong password, forged role', async () => {
