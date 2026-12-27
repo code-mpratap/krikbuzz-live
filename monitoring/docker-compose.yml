@@ -1,4 +1,4 @@
-# Prometheus reads the app's /metrics, Alertmanager sends alerts to Slack, Grafana draws the graphs.
+# Prometheus reads the app's /metrics, Alertmanager sends alerts to Slack, Loki keeps the logs, Grafana shows it all.
 # Setup: docs/monitoring.md. Everything listens on this computer only.
 name: krikbuzz-monitoring
 services:
@@ -18,8 +18,16 @@ services:
     ports: ['127.0.0.1:9093:9093']
     volumes:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./slack.tmpl:/etc/alertmanager/slack.tmpl:ro
       - ./secrets:/etc/alertmanager/secrets:ro
     extra_hosts: ['host.docker.internal:host-gateway']
+  loki:
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki/krikbuzz.yml]
+    ports: ['127.0.0.1:3110:3100']
+    volumes:
+      - ./loki.yml:/etc/loki/krikbuzz.yml:ro
+      - loki:/loki
   grafana:
     image: grafana/grafana:13.4.1
     ports: ['127.0.0.1:3001:3000']
@@ -36,4 +44,5 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
 volumes:
+  loki:
   prometheus:

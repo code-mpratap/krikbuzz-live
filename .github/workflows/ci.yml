@@ -41,6 +41,25 @@ jobs:
           TEST_DATABASE_URL: mysql://root@127.0.0.1:3306/krikbuzz_test
           TEST_REDIS_URL: redis://127.0.0.1:6379
 
+  monitoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Alerts fire when they should
+        run: |
+          mkdir -p monitoring/secrets && openssl rand -hex 16 > monitoring/secrets/metrics_token
+          docker run --rm -v "$PWD/monitoring:/m" --entrypoint promtool prom/prometheus:v3.17.0 test rules /m/alerts.test.yml
+      - name: An error in the app shows up in Grafana
+        run: |
+          docker compose -f monitoring/docker-compose.yml up -d
+          LOKI_URL=http://127.0.0.1:3110 npx tsx monitoring/check.ts || { echo "::error::$(docker compose -f monitoring/docker-compose.yml logs --tail 15 loki grafana | tail -c 2500 | tr '\n' ' ')"; exit 1; }
+
   load-balancer:
     runs-on: ubuntu-latest
     timeout-minutes: 15

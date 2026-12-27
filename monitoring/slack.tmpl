@@ -1,0 +1,4 @@
+{{ define "krikbuzz.title" }}{{ if eq .Status "firing" }}Problem{{ else }}Solved{{ end }} ({{ .CommonLabels.severity }}): {{ .CommonLabels.alertname }}{{ end }}
+{{ define "krikbuzz.text" }}{{ range .Alerts }}{{ .Annotations.summary }}{{ if eq .Status "firing" }}
+What to do: {{ .Annotations.runbook }}{{ end }}
+{{ end }}{{ end }}

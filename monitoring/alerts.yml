@@ -4,30 +4,62 @@ groups:
       - alert: AppDown
         expr: up{job="krikbuzz"} == 0
         for: 1m
+        labels: { severity: critical }
         annotations:
           summary: '{{ $labels.instance }} is not answering. Check that it is running.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#appdown
       - alert: TooManyFansOnOneInstance
         expr: sum by (instance) (krikbuzz_connected_fans) > 1300
         for: 5m
+        labels: { severity: warning }
         annotations:
           summary: '{{ $labels.instance }} has {{ $value }} fans. Add an instance.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#toomanyfansononeinstance
       - alert: BallsComingLate
         # One late ball can be a passing hiccup, so this waits for more than 1 in 100.
         expr: 1 - sum by (instance) (increase(krikbuzz_ball_gap_seconds_bucket{le="2.8"}[5m])) / sum by (instance) (increase(krikbuzz_ball_gap_seconds_count[5m])) > 0.01
+        labels: { severity: warning }
         annotations:
           summary: '{{ $value | humanizePercentage }} of balls on {{ $labels.instance }} came more than 2.8 seconds apart. The limit is 3. Add an instance.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#ballscominglate
       - alert: BallsStopped
         expr: sum by (instance) (increase(krikbuzz_ball_gap_seconds_count[1m])) == 0
         for: 1m
+        labels: { severity: critical }
         annotations:
           summary: '{{ $labels.instance }} is up but has sent no ball for 2 minutes. Check its log and the database.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#ballsstopped
       - alert: ProcessBusy
         expr: rate(process_cpu_seconds_total{job="krikbuzz"}[2m]) > 0.7
         for: 5m
+        labels: { severity: warning }
         annotations:
           summary: '{{ $labels.instance }} is using {{ $value | humanizePercentage }} of a core. Add an instance.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#processbusy
       - alert: EventLoopStuck
         expr: nodejs_eventloop_lag_max_seconds{job="krikbuzz"} > 0.25
         for: 5m
+        labels: { severity: warning }
         annotations:
           summary: '{{ $labels.instance }} keeps getting stuck, now for {{ $value | humanizeDuration }}. Add an instance.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#eventloopstuck
+      - alert: ErrorsHappening
+        expr: sum by (instance, where) (increase(krikbuzz_errors_total[5m])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanize }} errors in "{{ $labels.where }}" on {{ $labels.instance }} in 5 minutes. Look at the errors in Grafana.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#errorshappening
+      - alert: AppKeepsRestarting
+        expr: changes(process_start_time_seconds{job="krikbuzz"}[15m]) >= 3
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.instance }} has restarted {{ $value }} times in 15 minutes.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#appkeepsrestarting
+      # Escalation: a second person hears about a critical problem that is still there after 10 minutes.
+      - alert: ProblemNotFixed
+        expr: ALERTS{alertstate="firing", severity="critical", alertname!="ProblemNotFixed"}
+        for: 10m
+        labels: { severity: critical, escalate: lead, problem: '{{ $labels.alertname }}' }
+        annotations:
+          summary: '{{ $labels.alertname }} on {{ $labels.instance }} has not been fixed for 10 minutes.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#problemnotfixed

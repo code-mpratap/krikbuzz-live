@@ -37,7 +37,7 @@ tests:
       - { expr: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing"}', eval_time: 4m, exp_samples: [] }
       - expr: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing"}'
         eval_time: 6m
-        exp_samples: [{ labels: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing", instance="a"}', value: 1 }]
+        exp_samples: [{ labels: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing", instance="a", severity="warning"}', value: 1 }]
 
   - name: a single late ball is ignored, several are not
     interval: 15s
@@ -50,7 +50,7 @@ tests:
       - { expr: 'count(ALERTS{alertname="BallsComingLate", alertstate="firing"})', eval_time: 4m, exp_samples: [] }
       - expr: 'ALERTS{alertname="BallsComingLate", alertstate="firing"}'
         eval_time: 6m
-        exp_samples: [{ labels: 'ALERTS{alertname="BallsComingLate", alertstate="firing", instance="b"}', value: 1 }]
+        exp_samples: [{ labels: 'ALERTS{alertname="BallsComingLate", alertstate="firing", instance="b", severity="warning"}', value: 1 }]
 
   - name: balls stop
     interval: 15s
@@ -67,3 +67,33 @@ tests:
     promql_expr_test:
       - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 4m, exp_samples: [] }
       - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 8m, exp_samples: [{ value: 2 }] }
+
+  - name: a few errors are ignored, many are not
+    interval: 15s
+    input_series:
+      - { series: 'krikbuzz_errors_total{job="krikbuzz", instance="a", where="push"}', values: '0x20 3x20' }
+      - { series: 'krikbuzz_errors_total{job="krikbuzz", instance="a", where="tick"}', values: '0x20 20x20' }
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="ErrorsHappening", alertstate="firing"}'
+        eval_time: 6m
+        exp_samples: [{ labels: 'ALERTS{alertname="ErrorsHappening", alertstate="firing", instance="a", where="tick", severity="warning"}', value: 1 }]
+
+  - name: the app keeps restarting
+    interval: 15s
+    input_series:
+      - { series: 'process_start_time_seconds{job="krikbuzz", instance="a"}', values: '100x4 200x4 300x4 400x30' }
+      - { series: 'process_start_time_seconds{job="krikbuzz", instance="b"}', values: '100x10 200x30' }
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="AppKeepsRestarting", alertstate="firing"}'
+        eval_time: 6m
+        exp_samples: [{ labels: 'ALERTS{alertname="AppKeepsRestarting", alertstate="firing", instance="a", job="krikbuzz", severity="critical"}', value: 1 }]
+
+  - name: only a critical problem that lasts is passed on to the lead
+    interval: 15s
+    input_series:
+      - { series: 'up{job="krikbuzz", instance="a"}', values: '0x80' }
+      - { series: 'krikbuzz_connected_fans{job="krikbuzz", instance="b", match="demo"}', values: '1400x80' }
+    promql_expr_test:
+      - { expr: 'ALERTS{alertname="ProblemNotFixed", alertstate="firing"}', eval_time: 9m, exp_samples: [] }
+      - { expr: 'count(ALERTS{alertname="ProblemNotFixed", alertstate="firing", problem="AppDown", escalate="lead"})', eval_time: 13m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="ProblemNotFixed", alertstate="firing"})', eval_time: 18m, exp_samples: [{ value: 1 }] }

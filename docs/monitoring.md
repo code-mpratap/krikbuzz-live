@@ -24,20 +24,35 @@ A new instance only receives fans who join after it starts. Those already connec
 `monitoring/` holds a ready setup for Docker. It listens on your computer only, and watches for as long as it runs.
 
 1. Put the same token in two places: `METRICS_TOKEN` in the app's `.env`, and the file `monitoring/secrets/metrics_token`. Git ignores both.
-2. For Slack messages, create an [incoming webhook](https://api.slack.com/messaging/webhooks) and save its link in `monitoring/secrets/slack_webhook`. Without it, alerts still show in Prometheus and Grafana.
+2. For Slack messages, create an [incoming webhook](https://api.slack.com/messaging/webhooks) and save its link in `monitoring/secrets/slack_webhook`. A second one in `monitoring/secrets/slack_webhook_lead` is for escalation. Without it, alerts still show in Prometheus and Grafana.
 3. To watch the live app, add its address in `monitoring/targets/krikbuzz.yml`.
-4. Start it:
+4. For logs, set `LOKI_URL=http://127.0.0.1:3110` in the app's `.env` and restart the app.
+5. Start it:
 
 ```sh
 docker compose -f monitoring/docker-compose.yml up -d
 docker compose -f monitoring/docker-compose.yml down   # stop
 ```
 
-- Graphs: http://localhost:3001
+- Graphs and logs: http://localhost:3001
 - Alerts: http://localhost:9090/alerts
+
+## Logs and errors
+
+- The app writes one JSON line per event in production. Hosts such as Railway collect these by themselves.
+- With `LOKI_URL` set, the lines also go to Loki, which keeps them for 7 days. All servers can then be searched in one place. If Loki is down, the app carries on.
+- An error line has the part of the app (`where`), the message and the stack. Email addresses and tokens are removed.
+- Every response has an `X-Request-Id`, and a failed request also shows it in the answer. Search for it to find that exact error.
+- Loki has no login here, so do not open its port to the internet. A live app elsewhere needs a Loki it can reach safely.
+
+## Target
+
+99.9% of balls come within 3 seconds of the one before, over 24 hours. Grafana shows the current value.
 
 ## Alerts
 
-The rules are in `monitoring/alerts.yml`: app down, too many fans on one instance, balls late, balls stopped, process busy, event loop stuck. `monitoring/alerts.test.yml` checks when each one fires.
+The rules are in `monitoring/alerts.yml`: app down, too many fans on one instance, balls late, balls stopped, process busy, event loop stuck, errors happening, app keeps restarting. Each message links to its steps in the [runbook](runbook.md).
+
+**Escalation:** a critical alert that still fires after 10 minutes also goes to the lead. It goes by time only: nobody can mark an alert as "I am on it". That needs a service such as PagerDuty. `monitoring/alerts.test.yml` checks when each one fires.
 
 Tried for real on a laptop, with a stand-in for Slack: 1,400 fans raised `TooManyFansOnOneInstance` after 5 minutes, stopping the app raised `AppDown`, and both sent a message when solved.
