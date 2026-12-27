@@ -59,17 +59,11 @@ export function Home({ matches, session, onJoin }: { matches: MatchView[]; sessi
     Recent: results,
     Upcoming: matches.filter((m) => m.status === 'upcoming'),
   };
-  const on = lists.Live.filter((m) => m.running);
-  const counts: [number, string][] = [
-    [on.length, on.length === 1 ? 'match on now' : 'matches on now'],
-    [on.reduce((t, m) => t + m.score.runs + (m.firstInnings?.runs ?? 0), 0), 'runs in them so far'],
-    [matches.reduce((t, m) => t + m.teams[0].players.length + m.teams[1].players.length, 0), 'players in the line-ups'],
-  ];
   const door = 'inline-grid place-items-center no-underline';
   return (
     <main style={{ '--team': kit.color, '--on-team': kit.on } as CSSProperties}>
       <section className="bg-team text-on-team transition-colors duration-800" aria-label="Featured match">
-        <div className="grid items-center gap-x-12 gap-y-6 px-4 py-8 wide:min-h-[calc(100svh-8.4rem)] wide:py-5 wide:grid-cols-[1.05fr_1fr] wide:px-gutter">
+        <div className="grid items-center gap-x-12 gap-y-6 px-4 py-8 wide:min-h-[calc(100svh-3.4rem)] wide:py-5 wide:grid-cols-[1.05fr_1fr] wide:px-gutter">
           <div>
             <h1 className="font-display text-[clamp(2.7rem,6.2vw,5.2rem)]/[.98] font-extrabold tracking-[-.02em] text-balance">Feel every ball as it is bowled.</h1>
             <p className="mt-4 max-w-[40ch] text-[1.15rem]">Live scores, commentary in English and Hindi, and an over to predict before it starts.</p>
@@ -78,7 +72,7 @@ export function Home({ matches, session, onJoin }: { matches: MatchView[]; sessi
               <a href="#matches" className={`${link} font-bold`}>See all matches</a>
             </div>
           </div>
-          <div className="mx-auto w-full max-w-[560px] wide:max-w-[min(560px,calc((100svh-18.8rem)*1.29))]">
+          <div className="mx-auto w-full max-w-[560px] wide:max-w-[min(560px,calc((100svh-13.8rem)*1.29))]">
             <Ground key={top.id} m={top} balls={balls} />
             <div className="mt-3 flex items-center justify-between gap-4 rounded-[20px] bg-night px-5 py-3 text-white">
               <p className="leading-tight"><small className="flex items-center gap-2">{top.running && <span className="size-[8px] animate-beat rounded-full bg-six" />}{statusOf(top)}</small><b className="block text-[1.05rem]">{top.title}</b><small>{line(top)}</small></p>
@@ -86,9 +80,6 @@ export function Home({ matches, session, onJoin }: { matches: MatchView[]; sessi
             </div>
           </div>
         </div>
-        <dl className="grid grid-cols-3 bg-night px-4 py-4 text-white wide:px-gutter" aria-label="Right now">
-          {counts.map(([n, what]) => <div key={what} className="flex flex-col-reverse justify-end border-l border-white/25 px-3 first:border-0 first:pl-0 wide:flex-row-reverse wide:items-baseline wide:gap-3 wide:px-8"><dt className="leading-tight text-[#c3caea]">{what}</dt><dd className="font-display text-[2.1rem]/[1.1] font-extrabold tabular-nums wide:text-[2.8rem]">{n.toLocaleString('en-IN')}</dd></div>)}
-        </dl>
       </section>
 
       <section id="matches" className="px-4 py-14 wide:px-gutter wide:py-20" aria-label="Matches">
