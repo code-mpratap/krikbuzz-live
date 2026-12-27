@@ -239,6 +239,16 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     l.ws.close();
   });
 
+  it('wicket alerts need a login and a real push service', async () => {
+    expect((await api('GET', '/api/push/key')).body.key.length).toBeGreaterThan(80);
+    const sub = (endpoint: string) => ({ endpoint, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } });
+    const path = '/api/matches/demo/alerts';
+    expect((await api('POST', path, sub('https://fcm.googleapis.com/fcm/send/x'))).status).toBe(401);
+    for (const bad of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com.evil.example/x', 'https://evil.example/?fcm.googleapis.com']) {
+      expect((await api('POST', path, sub(bad), fan)).status, bad).toBe(400);
+    }
+  });
+
   it('ask: answers from stored data and refuses the rest', async () => {
     const ask = async (question: string) => (await api('POST', '/api/matches/demo/ask', { question }, fan)).body;
     expect((await ask('what will the weather be tomorrow?')).answer).toMatch(/can't answer/);
