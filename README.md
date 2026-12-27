@@ -61,6 +61,16 @@ The `Dockerfile` builds one service that serves the web app, API and WebSocket. 
 - `POST /api/matches/:id/simulate` and `POST /api/matches/:id/pause` (admin)
 - `WS /ws?matchId=<id>&since=<seq>`
 
+Details the routes share:
+
+- Send `Authorization: Bearer <token>` for predictions, chat, ask and the admin routes. Without it the answer is 401, and a fan on an admin route gets 403.
+- Signup, prediction, chat and match creation answer 201. Passwords need at least 8 characters.
+- `GET /api/matches` answers `{ "matches": [...] }`. Each match has `nextOver`, the only over open for predictions.
+- A prediction for any other over, or a second one for the same over, answers 409. A bucket other than `0-5`, `6-10` or `11+` answers 400.
+- Chat answers 422 for abuse and 429 with `Retry-After` past 5 messages in 10 seconds.
+- Errors look like `{ "error": "...", "code": "..." }`.
+- The WebSocket also sends `commentary`, `chat`, `leaderboard`, `over_result`, `innings_summary` and `snapshot` messages. Only `ball` messages carry the replayed sequence.
+
 ## More
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it fits together and why
