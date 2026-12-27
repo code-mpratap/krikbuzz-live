@@ -13,7 +13,8 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 - **Predictions:** guess the runs in the next over (0-5, 6-10, 11+). Locked at the over's first ball. 10 points for the right range, 3 for a neighbouring one.
 - **Chat:** real time, 5 messages per 10 seconds, abuse blocked by a word list plus an AI check.
 - **Admin:** create a match from the eight squads or a new team, pick each playing XI, then start, pause and resume it.
-- **AI:** commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
+- **Commentary in English or Hindi:** each fan picks one, and both name the same place the ground shows.
+- **AI:** English commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
 - **Real matches:** an admin can score a match ball by ball, or a data feed can send it, with corrections after a review. `npm run feed` plays a real past match by itself.
 - **Extras:** push notifications for wickets, an installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
 

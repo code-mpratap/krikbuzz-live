@@ -14,7 +14,11 @@ The model's text is never shown, so it has no way to put a made-up number in fro
 
 A ball every 2.5 seconds is about 34,500 a day, too many for one model call each on a small quota. Instead the model writes several lines for each kind of delivery ("four, cover drive") with placeholders like `{batter}`. For each ball the server picks a line that matches what happened and fills in the real names.
 
-Lines are rejected if they contain digits, milestones, unknown placeholders, or a wicket on a ball that was not one. If no AI line exists yet, a plain template is used.
+Lines are rejected if they contain digits, milestones, unknown placeholders, a field position or direction of their own, or a wicket on a ball that was not one. If no AI line exists yet, a plain template is used.
+
+**The place always matches the ground.** The ball's data says where it went. The drawing, the English line and the Hindi line are all filled from it, and a line that leaves the place out gets it added. The scoring form and the feed also refuse a shot with a place it cannot go to, such as a cover drive to long-on.
+
+**Hindi** lines (`shared/hindi.ts`) are written by hand, not by the model and not translated: the free models wrote poor Hindi. Player names stay in Latin letters, as on the scorecard.
 
 ## Innings summary (`server/ai/summary.ts`)
 
