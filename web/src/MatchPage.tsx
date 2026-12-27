@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { buildScorecard, oversText, type InningsCard } from '../../shared/cricket.ts';
 import type { Ball, MatchView } from '../../shared/types.ts';
 import { api, type Session } from './api.ts';
+import { Scorer } from './Scorer.tsx';
 import { Ground } from './Ground.tsx';
 import { Ask, Chat, Predict } from './Panels.tsx';
 import { kitOf, shortOf } from './teams.ts';
@@ -39,7 +40,7 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
   const lastChat = data.chat.at(-1);
   return (
     <main className="page" style={{ '--team': kit.color, '--on-team': kit.on } as CSSProperties}>
-      <Scoreboard m={m} balls={data.balls} connection={connection} compact={!wide && tab !== 'Live'} />
+      <Scoreboard m={m} balls={data.balls} connection={connection} heardAt={data.heardAt} compact={!wide && tab !== 'Live'} />
       {wide ? (
         <div className="columns">
           <div>{tabs(['Live', 'Scorecard'], 'Match', tab === 'Scorecard' ? 'Scorecard' : 'Live')}{main}</div>
@@ -68,15 +69,27 @@ function useWide() {
   return wide;
 }
 
-const chipText = (b: Ball) => (b.wicket ? 'W' : b.extraType === 'wide' ? 'Wd' : b.extraType === 'noball' ? `Nb${b.batRuns || ''}` : b.extraType === 'bye' ? 'B1' : b.extraType === 'legbye' ? 'Lb1' : String(b.batRuns));
+const chipText = (b: Ball) => (b.wicket ? 'W' : b.extraType === 'wide' ? `Wd${b.extras > 1 ? b.extras : ''}` : b.extraType === 'noball' ? `Nb${b.batRuns || ''}` : b.extraType === 'bye' ? `B${b.extras}` : b.extraType === 'legbye' ? `Lb${b.extras}` : String(b.batRuns));
 const describe = (b: Ball) => (b.wicket ? `wicket, ${b.wicket.playerOut} ${b.wicket.kind}` : b.extraType ? `${b.extraType}, ${b.runs}` : b.runs === 0 ? 'no run' : `${b.runs} run${b.runs > 1 ? 's' : ''}`);
 const Chip = ({ b }: { b: Ball }) => (
   <span className={`chip ${b.wicket ? 'w' : b.batRuns === 6 ? 'b six' : b.batRuns === 4 ? 'b' : b.extraType ? 'x' : ''}`}><span aria-hidden="true">{chipText(b)}</span><span className="sr">{describe(b)}</span></span>
 );
 
+/** A real match goes quiet for up to a minute between balls, so only a longer silence is worth telling fans about. */
+function useDelayed(m: MatchView, heardAt: number) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!m.feed) return;
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, [!m.feed]);
+  return !!m.feed && m.running && now - heardAt > 60_000;
+}
+
 const STATUS: Record<Connection, string> = { connecting: 'Connecting', live: 'Live', reconnecting: 'Reconnecting. You will get every ball you missed.', offline: 'Offline. Showing the last saved score.' };
 
-function Scoreboard({ m, balls, connection, compact }: { m: MatchView; balls: Ball[]; connection: Connection; compact: boolean }) {
+function Scoreboard({ m, balls, connection, heardAt, compact }: { m: MatchView; balls: Ball[]; connection: Connection; heardAt: number; compact: boolean }) {
+  const delayed = useDelayed(m, heardAt);
   const last = balls.at(-1);
   const over = last ? balls.filter((b) => b.innings === last.innings && b.over === last.over) : [];
   const card = useMemo(() => buildScorecard(balls).find((c) => c.innings === m.innings), [balls, m.innings]);
@@ -93,7 +106,7 @@ function Scoreboard({ m, balls, connection, compact }: { m: MatchView; balls: Ba
       <div className="score">
         <div className="score-top">
           <h1>{m.title}</h1>
-          <span className={`status ${connection}`} role="status">{connection === 'live' && !m.running ? (upcoming ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Paused') : STATUS[connection]}</span>
+          <span className={`status ${connection}`} role="status">{connection === 'live' && !m.running ? (upcoming ? 'Not started' : m.status === 'completed' ? 'Finished' : 'Paused') : connection === 'live' && delayed ? 'Updates from the ground are delayed' : STATUS[connection]}</span>
         </div>
         <p className="team">{m.battingTeam}{upcoming ? ' bat first' : ''}</p>
         <div className="total">
@@ -173,7 +186,11 @@ function Feed({ data, session, onStarted }: { data: MatchData; session: Session 
   };
   const label = m.running ? 'Pause match' : m.status === 'upcoming' ? 'Start match' : m.status === 'completed' ? 'Play again' : 'Resume match';
   const admin = session?.user.role === 'admin' && m.id !== 'demo' && (
-    <div className="admin"><button className="button quiet" onClick={() => act(m.running ? 'pause' : 'simulate')}>{label}</button>{error && <p className="error" role="alert">{error}</p>}</div>
+    <div className="admin">
+      {!(m.feed && m.status === 'completed') && <button className="button quiet" onClick={() => act(m.running ? 'pause' : 'simulate')}>{label}</button>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {m.feed && (m.running || m.status === 'completed') && <Scorer m={m} balls={data.balls} />}
+    </div>
   );
   if (!data.balls.length) return <div className="state"><h2>No balls yet</h2><p>Commentary starts with the first delivery.</p>{admin}</div>;
   const shown = [...data.balls].reverse().slice(0, all ? undefined : 36);

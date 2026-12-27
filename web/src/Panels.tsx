@@ -43,7 +43,7 @@ export function Predict({ data, id, session, needLogin }: Props & { data: MatchD
       <h2 id="predict-h">Predict the next over</h2>
       {slot ? (
         <>
-          <p>{data.match!.round !== slot.round ? 'Next match, over ' : data.match!.innings !== slot.innings ? 'Next innings, over ' : 'Over '}<b>{slot.over}</b>: how many runs? Locks at its first ball.</p>
+          <p>{data.match!.round !== slot.round ? 'Next match, over ' : data.match!.innings !== slot.innings ? 'Next innings, over ' : 'Over '}<b>{slot.over}</b>: how many runs? {data.match!.feed && data.match!.running ? 'Closes when the over before it ends.' : 'Locks at its first ball.'}</p>
           <div className="buckets" role="group" aria-label={`Runs in over ${slot.over}`}>
             {BUCKETS.map((b) => <button key={b} aria-pressed={choice?.bucket === b} disabled={busy || !!choice} onClick={() => pick(b)}>{b}</button>)}
           </div>

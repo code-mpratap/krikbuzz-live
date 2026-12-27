@@ -26,7 +26,7 @@ export function NewMatch({ onCreated, onClose }: { onCreated: (m: MatchView) => 
     setBusy(true);
     setError('');
     try {
-      const r = await api<{ match: MatchView }>('/matches', { body: { teams, venue: f.get('venue'), oversLimit: Number(f.get('overs')), start: f.get('start') === 'on' } });
+      const r = await api<{ match: MatchView }>('/matches', { body: { teams, venue: f.get('venue'), oversLimit: Number(f.get('overs')), start: f.get('start') === 'on', feed: f.get('source') === 'feed' } });
       onCreated(r.match);
     } catch (err) {
       setError((err as Error).message);
@@ -74,6 +74,7 @@ export function NewMatch({ onCreated, onClose }: { onCreated: (m: MatchView) => 
         <div className="sides">
           <label>Venue<input name="venue" maxLength={80} defaultValue="Marine Drive Oval" required /></label>
           <label>Overs a side<select name="overs" defaultValue="20"><option>5</option><option>10</option><option>20</option></select></label>
+          <label>Balls come from<select name="source"><option value="simulator">The simulator</option><option value="feed">A real match, entered live</option></select></label>
         </div>
         <label className="check"><input type="checkbox" name="start" defaultChecked />Start the match now</label>
         {error && <p className="error" role="alert">{error}</p>}

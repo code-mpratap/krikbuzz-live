@@ -36,7 +36,8 @@ export function Ground({ m, balls }: { m: MatchView; balls: Ball[] }) {
   if (last && first.current === null) first.current = last.seq;
   const fresh = !!last && last.seq !== first.current; // Nothing replays for the ball that was already there on opening.
   const event = eventOf(last);
-  const end = last && (atStumps(last) || last.extraType === 'wide' ? { x: BAT.x + (last.extraType === 'wide' ? -14 : 0), y: BAT.y - 22 } : landing(last));
+  // A scorer may not say where the ball went. Then no path is drawn, rather than a made-up one.
+  const end = !last || (!last.zone && !atStumps(last) && last.extraType !== 'wide') ? null : (atStumps(last) || last.extraType === 'wide' ? { x: BAT.x + (last.extraType === 'wide' ? -14 : 0), y: BAT.y - 22 } : landing(last));
 
   useEffect(() => {
     if (!last || !end || !fresh || calm()) return;
@@ -53,14 +54,14 @@ export function Ground({ m, balls }: { m: MatchView; balls: Ball[] }) {
     return () => { a?.cancel(); t?.cancel(); };
   }, [last?.seq]);
 
-  const boundaries = balls.filter((b) => b.innings === m.innings && b.batRuns >= 4 && b !== last);
+  const boundaries = balls.filter((b) => b.innings === m.innings && b.batRuns >= 4 && b.zone && b !== last);
   const batting = kitOf(m, m.battingTeam).color;
   const fielding = kitOf(m, m.bowlingTeam).color;
   const tone = event === 'out' ? '#fff' : event ? '#ffe14d' : '#fff';
 
   return (
     <div className="ground">
-      <svg viewBox="0 0 400 310" role="img" aria-label={last ? `Last ball went towards ${last.zone}. ${boundaries.length + (last.batRuns >= 4 ? 1 : 0)} boundaries this innings.` : 'The ground, before play'}>
+      <svg viewBox="0 0 400 310" role="img" aria-label={last ? `${last.zone ? `Last ball went towards ${last.zone}. ` : ''}${balls.filter((b) => b.innings === m.innings && b.batRuns >= 4).length} boundaries this innings.` : 'The ground, before play'}>
         <defs>
           <clipPath id="oval"><ellipse cx={OVAL.x} cy={OVAL.y} rx={OVAL.rx} ry={OVAL.ry} /></clipPath>
         </defs>
