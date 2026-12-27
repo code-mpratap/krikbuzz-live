@@ -3,5 +3,6 @@ dist
 .env
 .git
 monitoring
+scaling
 notes
 match-data

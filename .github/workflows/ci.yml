@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -41,5 +40,27 @@ jobs:
         env:
           TEST_DATABASE_URL: mysql://root@127.0.0.1:3306/krikbuzz_test
           TEST_REDIS_URL: redis://127.0.0.1:6379
-      - name: Build the image that gets deployed
-        run: docker build -t krikbuzz-live .
+
+  load-balancer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the image that gets deployed, and start two of it behind a load balancer
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+          docker compose -f scaling/docker-compose.yml up -d --build --wait --wait-timeout 240
+      - name: Add a server, kill a server, and check that no fan misses a ball
+        run: node scaling/check.mjs
+      - name: What went wrong
+        if: failure()
+        run: |
+          docker compose -f scaling/docker-compose.yml ps -a
+          LOGS=$(docker compose -f scaling/docker-compose.yml logs --no-color --tail 25 app balancer)
+          echo "$LOGS"
+          echo "::error title=Logs::$(echo "$LOGS" | tail -c 3000 | sed ':a;N;$!ba;s/\n/%0A/g')"

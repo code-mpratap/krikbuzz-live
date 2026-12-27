@@ -131,8 +131,8 @@ export async function initDb() {
   const database = decodeURIComponent(url.pathname.slice(1));
   if (!/^\w+$/.test(database)) throw new Error('DATABASE_URL must end with a plain database name');
   // MySQL 8 logins need either TLS or the server's public key. Asking for the key is only safe where nobody can
-  // sit in between: this machine, or Railway's private network. Any other host must use TLS with a valid certificate.
-  const trusted = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.railway.internal');
+  // sit in between: this machine, or a private network (.internal names, as on Railway). Any other host must use TLS with a valid certificate.
+  const trusted = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.internal');
   const base = {
     ...(trusted ? { allowPublicKeyRetrieval: true } : { ssl: {} }),
     host: url.hostname, port: Number(url.port || 3306),
