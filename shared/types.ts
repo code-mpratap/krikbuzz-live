@@ -87,4 +87,14 @@ export interface MatchView {
 export interface LeaderRow { rank: number; userId: number; name: string; points: number; predictions: number; correct: number }
 export interface ChatMessage { id: number; userId: number; name: string; text: string; ts: number }
 export interface InningsSummary { round: number; innings: number; summary: string; highlights: string[]; source: 'ai' | 'template' }
+export interface FanDashboard {
+  matches: { matchId: string; title: string; points: number; settled: number; correct: number; place: number; fans: number }[];
+  recent: { id: number; matchId: string; title: string; innings: number; over: number; bucket: Bucket; actualRuns: number | null; points: number | null }[];
+}
+export interface AdminOverview {
+  fans: number; admins: number; predictions: number; messages: number; errors: number;
+  /** Fans connected to this server, by match id. */
+  watching: Record<string, number>;
+  newest: { id: number; name: string; role: User['role'] }[];
+}
 export interface User { id: number; email: string; name: string; role: 'fan' | 'admin' }

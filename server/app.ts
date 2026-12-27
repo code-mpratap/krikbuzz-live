@@ -10,6 +10,7 @@ import { latestSummaries } from './ai/summary.ts';
 import { login, requireAdmin, requireAuth, signup } from './auth.ts';
 import { postChat, recentChat } from './chat.ts';
 import { config } from './config.ts';
+import { adminOverview, fanDashboard } from './dashboard.ts';
 import { HttpError } from './errors.ts';
 import { log } from './log.ts';
 import { receive } from './feed.ts';
@@ -108,6 +109,11 @@ export function createApp() {
     res.json(await login(b.email, b.password, req.ip ?? ''));
   });
   api.get('/auth/me', requireAuth, (req, res) => { res.json({ user: req.user }); });
+
+  api.get('/me/dashboard', requireAuth, async (req, res) => { res.json(await fanDashboard(req.user!.id)); });
+  // Everything under /admin needs the admin role, including routes added later.
+  api.use('/admin', requireAuth, requireAdmin);
+  api.get('/admin/overview', async (_req, res) => { res.json(await adminOverview()); });
 
   // A data company sends the feed token. A person scoring by hand is a logged-in admin.
   const feedAuth = async (req: Request, res: Response, next: NextFunction) => {

@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: url ? undefined : {
     command: 'node dist/server.js',
     url: `${local}/api/health`,
-    env: { PORT: '3300', NODE_ENV: 'production', JWT_SECRET: 'e2e', DATABASE_URL: process.env.TEST_DATABASE_URL ?? '' },
+    env: { PORT: '3300', NODE_ENV: 'production', JWT_SECRET: 'e2e', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'e2e-admin-only', DATABASE_URL: process.env.TEST_DATABASE_URL ?? '' },
     stdout: 'ignore',
   },
 });

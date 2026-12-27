@@ -108,3 +108,34 @@ test('commentary changes to Hindi and stays that way', async ({ page }) => {
   await expect(hindi).toHaveAttribute('aria-pressed', 'true');
   await expect(feed(page).first()).toContainText(/[\u0900-\u097f]/);
 });
+
+test('home leads to the live match, and a fan gets a fan dashboard but not the admin one', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Featured match' })).toContainText('Mumbai Meteors vs Chennai Comets');
+  const name = await signUp(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: `${name}'s dashboard` })).toBeVisible();
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'This page is for admins' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New match' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Krikbuzz Live' }).click();
+  await page.getByRole('link', { name: 'Watch ball by ball' }).click();
+  await expect(status(page)).toHaveText('Live');
+});
+
+test('an admin lands on the admin dashboard and can pause a match', async ({ page }, info) => {
+  test.skip(!!process.env.E2E_URL, 'needs the test admin');
+  const match = info.project.name === 'phone' ? 'Jaipur Forts vs Lucknow Nawabs' : 'Bengaluru Chargers vs Hyderabad Falcons';
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('dialog').getByLabel('Email').fill('admin@example.com');
+  await page.getByRole('dialog').getByLabel('Password').fill('e2e-admin-only');
+  await page.getByRole('dialog').getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
+  await page.getByRole('button', { name: `Pause ${match}` }).click();
+  await page.getByRole('button', { name: `Start ${match}` }).click();
+  await expect(page.getByRole('button', { name: `Pause ${match}` })).toBeVisible();
+  await page.getByRole('button', { name: 'New match' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'New match' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

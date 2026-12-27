@@ -1,43 +1,68 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { MatchView } from '../../shared/types.ts';
+import { AdminDashboard } from './AdminDashboard.tsx';
 import { api, loadSession, saveSession, type Session } from './api.ts';
+import { FanDashboard } from './FanDashboard.tsx';
+import { Home } from './Home.tsx';
+import { go, Link } from './Link.tsx';
 import { MatchPage } from './MatchPage.tsx';
 import { NewMatch } from './NewMatch.tsx';
 import { shortOf } from './teams.ts';
-import { bright, dialog, dialogTitle, errorText, label, link, primary, row } from './ui.ts';
+import { bright, dialog, dialogTitle, errorText, label, link, primary, row, state, stateTitle } from './ui.ts';
 
-const matchFromUrl = () => new URLSearchParams(location.search).get('match') ?? 'demo';
+type Route = { page: 'home' | 'dashboard' | 'admin' } | { page: 'match'; id: string };
+const routeFromUrl = (): Route => {
+  const id = new URLSearchParams(location.search).get('match');
+  if (id) return { page: 'match', id };
+  return { page: location.pathname === '/dashboard' ? 'dashboard' : location.pathname === '/admin' ? 'admin' : 'home' };
+};
+const homeOf = (s: Session) => (s.user.role === 'admin' ? '/admin' : '/dashboard');
 
 export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [auth, setAuth] = useState<'login' | 'signup' | null>(null);
   const [creating, setCreating] = useState(false);
   const [matches, setMatches] = useState<MatchView[]>([]);
-  const [id, setId] = useState(matchFromUrl);
+  const [route, setRoute] = useState(routeFromUrl);
+  const id = route.page === 'match' ? route.id : null;
 
   const refresh = () => api<{ matches: MatchView[] }>('/matches').then((r) => setMatches(r.matches), () => {});
   useEffect(() => {
     void refresh();
-    const poll = setInterval(() => { if (!document.hidden) void refresh(); }, 10_000);
+    const poll = setInterval(() => { if (!document.hidden) void refresh(); }, id ? 10_000 : 4000);
+    return () => clearInterval(poll);
+  }, [id]);
+  useEffect(() => {
     const expired = () => { setSession(null); setAuth('login'); };
-    const back = () => setId(matchFromUrl());
+    const back = () => setRoute(routeFromUrl());
     window.addEventListener('session-expired', expired);
     window.addEventListener('popstate', back);
-    return () => { clearInterval(poll); window.removeEventListener('session-expired', expired); window.removeEventListener('popstate', back); };
+    return () => { window.removeEventListener('session-expired', expired); window.removeEventListener('popstate', back); };
   }, []);
 
-  const open = (next: string) => { history.pushState(null, '', `?match=${next}`); setId(next); };
-  const signedIn = (s: Session | null) => { saveSession(s); setSession(s); setAuth(null); };
+  const open = (next: string) => go(`/?match=${next}`);
+  const signedIn = (s: Session | null) => {
+    saveSession(s);
+    setSession(s);
+    setAuth(null);
+    // From the home page, each role lands on its own dashboard. In a match, stay there.
+    if (s && route.page === 'home') go(homeOf(s));
+    if (!s && !id) go('/');
+  };
+  const admin = session?.user.role === 'admin';
+  // The server checks the role again on every request. This only decides what to show.
+  const closed = (title: string, text: string, action: ReactNode) => <main className={state}><h1 className={stateTitle}>{title}</h1><p>{text}</p>{action}</main>;
+  const logIn = <button className={primary} onClick={() => setAuth('login')}>Log in</button>;
 
   return (
     <>
       <header className="flex items-center justify-between gap-4 bg-night px-4 pt-[max(.45rem,env(safe-area-inset-top))] pb-[.45rem] text-white wide:px-gutter [&_:focus-visible]:outline-six">
-        <a className="font-display text-[1.45rem]/[1.2] font-extrabold whitespace-nowrap" href="/">Krikbuzz Live</a>
+        <Link to="/" current={route.page === 'home'} className="font-display text-[1.45rem]/[1.2] font-extrabold whitespace-nowrap">Krikbuzz Live</Link>
         {session
-          ? <div className="flex min-w-0 items-center gap-3">{session.user.role === 'admin' && <button className={bright} onClick={() => setCreating(true)}>New match</button>}<span className={`truncate ${session.user.role === 'admin' ? 'max-wide:hidden' : ''}`}>{session.user.name}</span><button className={link} onClick={() => signedIn(null)}>Log out</button></div>
+          ? <div className="flex min-w-0 items-center gap-3"><span className="truncate max-wide:hidden">{session.user.name}</span><Link to={homeOf(session)} current={route.page === (admin ? 'admin' : 'dashboard')} className={`${link} font-bold no-underline aria-[current]:underline`}>{admin ? 'Admin' : 'Dashboard'}</Link><button className={link} onClick={() => signedIn(null)}>Log out</button></div>
           : <button className={bright} onClick={() => setAuth('login')}>Log in</button>}
       </header>
-      {matches.length > 1 && (
+      {id && matches.length > 1 && (
         <nav className="flex gap-1 overflow-x-auto bg-night px-2 wide:px-gutter [&_:focus-visible]:outline-six" aria-label="Matches">
           {matches.map((m) => (
             <button
@@ -50,8 +75,13 @@ export function App() {
           ))}
         </nav>
       )}
-      <MatchPage key={id} id={id} session={session} needLogin={() => setAuth('signup')} onStarted={refresh} />
-      {creating && <NewMatch onClose={() => setCreating(false)} onCreated={(m) => { setCreating(false); void refresh(); open(m.id); }} />}
+      {id ? <MatchPage key={id} id={id} session={session} needLogin={() => setAuth('signup')} onStarted={refresh} />
+        : route.page === 'home' ? <Home matches={matches} session={session} onJoin={() => setAuth('signup')} />
+        : !session ? closed('Log in to see this page', 'Your dashboard is only for you.', logIn)
+        : route.page === 'dashboard' ? <FanDashboard session={session} matches={matches} />
+        : admin ? <AdminDashboard matches={matches} onChange={refresh} onNew={() => setCreating(true)} />
+        : closed('This page is for admins', 'Your account is a fan account, so your points and predictions are on your own dashboard.', <Link to="/dashboard" className={`${primary} inline-grid place-items-center no-underline`}>Open my dashboard</Link>)}
+      {creating && admin && <NewMatch onClose={() => setCreating(false)} onCreated={(m) => { setCreating(false); void refresh(); open(m.id); }} />}
       {auth && <AuthDialog start={auth} onDone={signedIn} onClose={() => setAuth(null)} />}
     </>
   );

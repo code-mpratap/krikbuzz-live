@@ -125,6 +125,34 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     expect((await api('POST', '/api/auth/signup', { email: 'nope', password: 'x', name: '' })).status).toBe(400);
   });
 
+  it('each role sees only its own dashboard', async () => {
+    expect((await api('GET', '/api/me/dashboard')).status).toBe(401);
+    for (const path of ['/api/admin/overview', '/api/admin/anything-else']) {
+      expect((await api('GET', path)).status).toBe(401);
+      expect((await api('GET', path, undefined, fan)).status).toBe(403);
+    }
+    const one = (await api('POST', '/api/auth/signup', { email: email('dash1'), password: 'password123', name: 'One' })).body.token;
+    const two = (await api('POST', '/api/auth/signup', { email: email('dash2'), password: 'password123', name: 'Two' })).body.token;
+    let made = 0;
+    for (let i = 0; i < 5 && made !== 201; i++) {
+      const { nextOver } = (await api('GET', '/api/matches/demo')).body.match;
+      if (nextOver) made = (await api('POST', '/api/matches/demo/predictions', { innings: nextOver.innings, over: nextOver.over, bucket: '6-10' }, one)).status;
+      else await wait(300);
+    }
+    expect(made).toBe(201);
+    const mine = (await api('GET', '/api/me/dashboard', undefined, one)).body;
+    expect(mine.recent).toHaveLength(1);
+    expect(mine.recent[0]).toMatchObject({ matchId: 'demo', bucket: '6-10' });
+    expect(mine.matches[0].fans).toBeGreaterThan(0);
+    expect((await api('GET', '/api/me/dashboard', undefined, two)).body).toEqual({ matches: [], recent: [] });
+    if (remote) return;
+    const admin = (await api('POST', '/api/auth/login', { email: 'admin@example.com', password: 'admin-password' })).body.token;
+    const all = await api('GET', '/api/admin/overview', undefined, admin);
+    expect(all.status).toBe(200);
+    expect(all.body.fans).toBeGreaterThan(1);
+    expect(JSON.stringify(all.body)).not.toMatch(/@|password/);
+  });
+
   it('simulate is admin only', async () => {
     expect((await api('POST', '/api/matches/demo/simulate', {})).status).toBe(401);
     expect((await api('POST', '/api/matches/demo/simulate', {}, 'garbage')).status).toBe(401);
