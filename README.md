@@ -14,7 +14,7 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 - **Chat:** real time, 5 messages per 10 seconds, abuse blocked by a word list plus an AI check.
 - **Admin:** create a match from the eight squads or a new team, pick each playing XI, then start, pause and resume it.
 - **AI:** commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
-- **Real matches:** an admin can score a match ball by ball, or a data feed can send it, with corrections after a review.
+- **Real matches:** an admin can score a match ball by ball, or a data feed can send it, with corrections after a review. `npm run feed` plays a real past match by itself.
 - **Extras:** push notifications for wickets, an installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
 
 ## Run it

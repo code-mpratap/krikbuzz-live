@@ -7,6 +7,24 @@ The demo is bowled by a simulator every 2.5 seconds. A real match has no timer: 
 - **A scorer.** An admin creates a match with "Balls come from: A real match, entered live" and fills in a short form after each ball.
 - **A data company.** Its server, or a small adapter for its format, sends each ball to `POST /api/matches/:id/feed` with `Authorization: Bearer <FEED_TOKEN>`. No company is connected yet: that needs a paid contract, and an adapter from its format to the one below.
 
+## Without anyone filling in the form
+
+`feed/bridge.ts` sends a match by itself: every ball in order, once, with retries and heartbeats. It needs a source that says what happened.
+
+One source is included, `feed/cricsheet.ts`. It plays a real, finished match from [Cricsheet](https://cricsheet.org) at the pace of a live one. The match is marked as a replay on screen.
+
+1. Set `FEED_TOKEN` in the app's `.env`.
+2. Download a T20 match in JSON format from Cricsheet into `match-data/` (git ignores it).
+3. Run it. Use `--every` for the seconds between balls, `--url` for the live app, and `--match <id>` to continue after a stop.
+
+```sh
+npm run feed -- match-data/1234567.json --every 30
+```
+
+Matches with something our rules cannot show, such as penalty runs or a substitute, are refused instead of shown wrongly.
+
+For live play, write a second source that reads the data company's API and yields each ball as a `FeedBall`, and pass it to `deliver` with `everyMs: 0`.
+
 ## Messages
 
 ```json
