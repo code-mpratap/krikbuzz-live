@@ -50,7 +50,7 @@ function BowlTable({ lines, balls, innings, now }: { lines: BowlingLine[]; balls
 }
 
 /** Who is in the middle, and how the innings is going. */
-export function LiveTables({ m, balls }: { m: MatchView; balls: Ball[] }) {
+export function LiveTables({ m, balls, narrow = false }: { m: MatchView; balls: Ball[]; narrow?: boolean }) {
   const inn = useMemo(() => balls.filter((b) => b.innings === m.innings), [balls, m.innings]);
   const card = useMemo(() => buildScorecard(inn)[0], [inn]);
   if (m.status !== 'live' || !card) return null;
@@ -74,7 +74,7 @@ export function LiveTables({ m, balls }: { m: MatchView; balls: Ball[] }) {
   ];
   return (
     <section className="mb-3 bg-paper wide:overflow-hidden wide:rounded-[20px]" aria-label="In the middle">
-      <div className="grid wide:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className={`grid ${narrow ? '' : 'wide:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'}`}>
         <div className="px-4 pt-2">
           <table className={TABLE}>
             <BatHead />
@@ -82,7 +82,7 @@ export function LiveTables({ m, balls }: { m: MatchView; balls: Ball[] }) {
           </table>
           <BowlTable lines={bowlers} balls={inn} innings={m.innings} now={m.bowler} />
         </div>
-        <dl className="grid grid-cols-2 content-start gap-x-4 gap-y-[.45rem] bg-mist px-4 py-3 wide:grid-cols-1" aria-label="Key stats">
+        <dl className={`grid grid-cols-2 content-start gap-x-4 gap-y-[.45rem] bg-mist px-4 py-3 ${narrow ? '' : 'wide:grid-cols-1'}`} aria-label="Key stats">
           {facts.map(([name, value]) => <div key={name}><dt className="text-[.82rem] text-muted">{name}</dt><dd className="leading-tight font-semibold">{value}</dd></div>)}
         </dl>
       </div>
@@ -186,7 +186,7 @@ export function Squads({ m, balls }: { m: MatchView; balls: Ball[] }) {
 }
 
 /** Both innings on one chart: total runs at the end of each over. */
-function RunRace({ m, cards }: { m: MatchView; cards: InningsCard[] }) {
+export function RunRace({ m, cards }: { m: MatchView; cards: InningsCard[] }) {
   if (!cards.some((c) => c.overs.length > 1)) return null;
   const W = 340, H = 150;
   const max = Math.max(60, ...cards.map((c) => c.runs)) * 1.08;

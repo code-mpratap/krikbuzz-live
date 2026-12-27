@@ -212,3 +212,16 @@ test('every part of the match opens and fits the screen', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), part).toBe(true);
   }
 });
+
+test('home tells what the app does, with the match that is on now', async ({ page }) => {
+  await page.goto('/');
+  const hero = page.getByRole('region', { name: 'Featured match' });
+  const runs = () => hero.getByText(/^\d+\/\d+$/).innerText();
+  const before = await runs();
+  await expect.poll(runs, { timeout: 40_000 }).not.toBe(before); // The score moves without a reload.
+  await expect(hero.getByRole('img')).toHaveAccessibleName(/boundaries this innings/);
+  const step = page.getByRole('heading', { name: 'Ask', exact: true });
+  await step.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await expect(page.getByText('Who is the top scorer?').filter({ visible: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
