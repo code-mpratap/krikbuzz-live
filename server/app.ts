@@ -16,7 +16,8 @@ import { log } from './log.ts';
 import { receive } from './feed.ts';
 import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toView } from './matches.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
-import { metricsPage, sameSecret } from './metrics.ts';
+import { apiTime, metricsAuth, metricsPage, sameSecret } from './metrics.ts';
+import { readResources } from './resources.ts';
 import { pushKey, subscribeToWickets, unsubscribeFromWickets } from './push.ts';
 import { rateLimit } from './ratelimit.ts';
 
@@ -86,6 +87,8 @@ export function createApp() {
     res.locals.requestId = requestId;
     res.on('finish', () => {
       const ms = Date.now() - started;
+      // The route's pattern, not the address, so every match shares one line. A request refused before its route counts as "other".
+      if (req.originalUrl.startsWith('/api/')) apiTime.observe({ method: req.method, route: req.route ? `/api${req.route.path}` : 'other', status: res.statusCode }, ms / 1000);
       if (ms > SLOW_MS) log.warn('slow request', `${req.method} ${req.baseUrl}${req.path} took ${ms} ms`, { requestId, status: res.statusCode, ms });
     });
     res.set({
@@ -174,7 +177,7 @@ export function createApp() {
   });
   api.use(() => { throw new HttpError(404, 'NOT_FOUND', 'No such API route.'); });
   app.use('/api', api);
-  app.get('/metrics', metricsPage);
+  app.get('/metrics', metricsAuth, readResources, metricsPage);
 
   const web = path.resolve('dist/web');
   if (existsSync(web)) {

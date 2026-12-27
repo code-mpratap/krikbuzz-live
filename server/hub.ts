@@ -3,7 +3,7 @@ import { log } from './log.ts';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ball, MatchView } from '../shared/types.ts';
 import { subscribe } from './bus.ts';
-import { connectedFans, recordBallGap } from './metrics.ts';
+import { ballDelivery, connectedFans, recordBallGap } from './metrics.ts';
 import { ballsSince, getMatchRow, toView } from './matches.ts';
 
 const PAGE = 500;
@@ -29,11 +29,11 @@ export const hasFans = (matchId: string) => (rooms.get(matchId)?.size ?? 0) > 0;
 /** Each match's correction count, so memory that missed a correction is not used. */
 const revisions = new Map<string, number>();
 
-const send = (f: Fan, data: string) => {
+const send = (f: Fan, data: string, sent?: (e?: Error) => void) => {
   if (f.ws.readyState !== WebSocket.OPEN) return;
   // A fan too slow to keep up is dropped; they reconnect with their last seq and lose nothing.
   if (f.ws.bufferedAmount > MAX_BUFFERED) f.ws.terminate();
-  else f.ws.send(data);
+  else f.ws.send(data, sent);
 };
 
 async function missedBalls(matchId: string, since: number): Promise<Ball[]> {
@@ -74,10 +74,11 @@ function onBall(ball: Ball, json: string) {
   if (mem.length > RECENT) mem.shift();
   recent.set(ball.matchId, mem);
 
+  const sent = (e?: Error) => { if (!e) ballDelivery.observe(Math.max(0, Date.now() - ball.ts) / 1000); };
   for (const f of rooms.get(ball.matchId) ?? []) {
     f.seen = Math.max(f.seen, ball.seq);
     if (f.replaying) continue;
-    if (f.last === null || ball.seq === f.last + 1) { f.last = ball.seq; send(f, json); }
+    if (f.last === null || ball.seq === f.last + 1) { f.last = ball.seq; send(f, json, sent); }
     else if (ball.seq > f.last) void replay(f);
   }
 }

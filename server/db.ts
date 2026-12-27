@@ -1,5 +1,6 @@
 import mysql, { type PoolConnection, type ResultSetHeader } from 'mysql2/promise';
 import { config } from './config.ts';
+import { databaseTime } from './metrics.ts';
 
 export let pool: mysql.Pool;
 
@@ -149,15 +150,20 @@ export async function initDb() {
   }
 }
 
+async function timed<T>(kind: 'query' | 'transaction', work: () => Promise<T>): Promise<T> {
+  const stop = databaseTime.startTimer({ kind });
+  try { return await work(); } finally { stop(); }
+}
 export async function rows<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
-  const [r] = await pool.query(sql, params);
+  const [r] = await timed('query', () => pool.query(sql, params));
   return r as T[];
 }
 export async function run(sql: string, params: unknown[] = []): Promise<ResultSetHeader> {
-  const [r] = await pool.query(sql, params);
+  const [r] = await timed('query', () => pool.query(sql, params));
   return r as ResultSetHeader;
 }
-export async function tx<T>(work: (c: PoolConnection) => Promise<T>): Promise<T> {
+export const tx = <T>(work: (c: PoolConnection) => Promise<T>) => timed('transaction', () => transaction(work));
+async function transaction<T>(work: (c: PoolConnection) => Promise<T>): Promise<T> {
   const c = await pool.getConnection();
   try {
     await c.beginTransaction();

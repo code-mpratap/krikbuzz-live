@@ -97,3 +97,65 @@ tests:
       - { expr: 'ALERTS{alertname="ProblemNotFixed", alertstate="firing"}', eval_time: 9m, exp_samples: [] }
       - { expr: 'count(ALERTS{alertname="ProblemNotFixed", alertstate="firing", problem="AppDown", escalate="lead"})', eval_time: 13m, exp_samples: [{ value: 1 }] }
       - { expr: 'count(ALERTS{alertname="ProblemNotFixed", alertstate="firing"})', eval_time: 18m, exp_samples: [{ value: 1 }] }
+
+  - name: memory, disk, MySQL and Redis in trouble on one server, healthy on the other
+    interval: 15s
+    input_series:
+      - { series: 'process_resident_memory_bytes{job="krikbuzz", instance="a"}', values: '900x80' }
+      - { series: 'krikbuzz_memory_limit_bytes{job="krikbuzz", instance="a"}', values: '1000x80' }
+      - { series: 'process_resident_memory_bytes{job="krikbuzz", instance="b"}', values: '500x80' }
+      - { series: 'krikbuzz_memory_limit_bytes{job="krikbuzz", instance="b"}', values: '1000x80' }
+      - { series: 'krikbuzz_disk_used_ratio{job="krikbuzz", instance="a"}', values: '0.95x80' }
+      - { series: 'krikbuzz_disk_used_ratio{job="krikbuzz", instance="b"}', values: '0.5x80' }
+      - { series: 'krikbuzz_mysql_up{job="krikbuzz", instance="a"}', values: '0x80' }
+      - { series: 'krikbuzz_mysql_up{job="krikbuzz", instance="b"}', values: '1x80' }
+      - { series: 'krikbuzz_redis_up{job="krikbuzz", instance="a"}', values: '0x80' }
+      - { series: 'krikbuzz_redis_up{job="krikbuzz", instance="b"}', values: '1x80' }
+      - { series: 'krikbuzz_mysql_connections{job="krikbuzz", instance="b"}', values: '130x80' }
+      - { series: 'krikbuzz_mysql_connections_limit{job="krikbuzz", instance="b"}', values: '151x80' }
+      - { series: 'krikbuzz_redis_memory_bytes{job="krikbuzz", instance="b"}', values: '90x80' }
+      - { series: 'krikbuzz_redis_memory_limit_bytes{job="krikbuzz", instance="b"}', values: '100x80' }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="MemoryHigh", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="DiskAlmostFull", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="DatabaseDown", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="RedisDown", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="DatabaseConnectionsHigh", alertstate="firing"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="RedisMemoryHigh", alertstate="firing"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertstate="firing", instance="b"})', eval_time: 14m, exp_samples: [] }
+
+  - name: slow balls, API and database on one server, and slow AI answers that are normal
+    interval: 15s
+    input_series:
+      - { series: 'krikbuzz_ball_delivery_seconds_count{job="krikbuzz", instance="a"}', values: '0+100x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_bucket{job="krikbuzz", instance="a", le="1"}', values: '0+90x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_bucket{job="krikbuzz", instance="a", le="5"}', values: '0+100x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_bucket{job="krikbuzz", instance="a", le="+Inf"}', values: '0+100x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_count{job="krikbuzz", instance="b"}', values: '0+100x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_bucket{job="krikbuzz", instance="b", le="1"}', values: '0+100x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_bucket{job="krikbuzz", instance="b", le="5"}', values: '0+100x80' }
+      - { series: 'krikbuzz_ball_delivery_seconds_bucket{job="krikbuzz", instance="b", le="+Inf"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_count{job="krikbuzz", instance="a", route="/api/matches"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="a", route="/api/matches", le="1"}', values: '0+80x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="a", route="/api/matches", le="5"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="a", route="/api/matches", le="+Inf"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_count{job="krikbuzz", instance="b", route="/api/matches"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="b", route="/api/matches", le="1"}', values: '0+99x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="b", route="/api/matches", le="5"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="b", route="/api/matches", le="+Inf"}', values: '0+100x80' }
+      - { series: 'krikbuzz_database_seconds_count{job="krikbuzz", instance="a"}', values: '0+100x80' }
+      - { series: 'krikbuzz_database_seconds_bucket{job="krikbuzz", instance="a", le="0.25"}', values: '0+80x80' }
+      - { series: 'krikbuzz_database_seconds_bucket{job="krikbuzz", instance="a", le="5"}', values: '0+100x80' }
+      - { series: 'krikbuzz_database_seconds_bucket{job="krikbuzz", instance="a", le="+Inf"}', values: '0+100x80' }
+      - { series: 'krikbuzz_database_seconds_count{job="krikbuzz", instance="b"}', values: '0+100x80' }
+      - { series: 'krikbuzz_database_seconds_bucket{job="krikbuzz", instance="b", le="0.25"}', values: '0+99x80' }
+      - { series: 'krikbuzz_database_seconds_bucket{job="krikbuzz", instance="b", le="5"}', values: '0+100x80' }
+      - { series: 'krikbuzz_database_seconds_bucket{job="krikbuzz", instance="b", le="+Inf"}', values: '0+100x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="b", route="/api/matches/:id/ask", le="1"}', values: '0x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="b", route="/api/matches/:id/ask", le="5"}', values: '0+900x80' }
+      - { series: 'krikbuzz_api_seconds_bucket{job="krikbuzz", instance="b", route="/api/matches/:id/ask", le="+Inf"}', values: '0+900x80' }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="BallsDeliveredLate", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="ApiSlow", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="DatabaseSlow", alertstate="firing", instance="a"})', eval_time: 14m, exp_samples: [{ value: 1 }] }
+      - { expr: 'count(ALERTS{alertstate="firing", instance="b"})', eval_time: 14m, exp_samples: [] }

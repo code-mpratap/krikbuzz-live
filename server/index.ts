@@ -8,6 +8,7 @@ import { initDb, pool } from './db.ts';
 import { startHub } from './hub.ts';
 import { log, sendLogs } from './log.ts';
 import { initPush, notifyWicket } from './push.ts';
+import { watchTraffic } from './resources.ts';
 import { prune, resumeMatches, seedMatches, setHooks, stopMatches } from './matches.ts';
 
 const logError = (what: string) => (e: Error) => log.error(what, e);
@@ -25,6 +26,7 @@ await seedMatches();
 await initPush();
 
 const server = createServer(createApp());
+watchTraffic(server);
 const closeHub = startHub(server);
 setHooks({
   onBall: (ball) => {

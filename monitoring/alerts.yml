@@ -55,6 +55,68 @@ groups:
         annotations:
           summary: '{{ $labels.instance }} has restarted {{ $value }} times in 15 minutes.'
           runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#appkeepsrestarting
+      - alert: MemoryHigh
+        expr: process_resident_memory_bytes{job="krikbuzz"} / on (instance) krikbuzz_memory_limit_bytes > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $labels.instance }} is using {{ $value | humanizePercentage }} of its memory.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#memoryhigh
+      - alert: BallsDeliveredLate
+        expr: 1 - sum by (instance) (increase(krikbuzz_ball_delivery_seconds_bucket{le="1"}[5m])) / sum by (instance) (increase(krikbuzz_ball_delivery_seconds_count[5m])) > 0.01
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of balls took more than 1 second to leave {{ $labels.instance }}.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#ballsdeliveredlate
+      - alert: ApiSlow
+        expr: histogram_quantile(0.95, sum by (instance, le) (rate(krikbuzz_api_seconds_bucket{route!~".*/(ask|chat)"}[5m]))) > 1 and on (instance) sum by (instance) (increase(krikbuzz_api_seconds_count[5m])) > 20
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '1 in 20 API requests to {{ $labels.instance }} takes {{ $value | humanizeDuration }} or more.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#apislow
+      - alert: DatabaseDown
+        expr: krikbuzz_mysql_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.instance }} gets no answer from MySQL.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#databasedown
+      - alert: DatabaseSlow
+        expr: histogram_quantile(0.95, sum by (instance, le) (rate(krikbuzz_database_seconds_bucket[5m]))) > 0.25
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '1 in 20 database calls from {{ $labels.instance }} takes {{ $value | humanizeDuration }} or more. Another app server will not help.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#databaseslow
+      - alert: DatabaseConnectionsHigh
+        expr: max(krikbuzz_mysql_connections) / max(krikbuzz_mysql_connections_limit) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'MySQL is using {{ $value | humanizePercentage }} of its connections. Another app server would use more.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#databaseconnectionshigh
+      - alert: RedisDown
+        expr: krikbuzz_redis_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.instance }} gets no answer from Redis, so balls do not reach its fans.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#redisdown
+      - alert: RedisMemoryHigh
+        expr: max(krikbuzz_redis_memory_bytes) / (max(krikbuzz_redis_memory_limit_bytes) > 0) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Redis is using {{ $value | humanizePercentage }} of its memory.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#redismemoryhigh
+      - alert: DiskAlmostFull
+        expr: krikbuzz_disk_used_ratio > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'The disk of {{ $labels.instance }} is {{ $value | humanizePercentage }} full.'
+          runbook: https://github.com/code-mpratap/krikbuzz-live/blob/main/docs/runbook.md#diskalmostfull
       # Escalation: a second person hears about a critical problem that is still there after 10 minutes.
       - alert: ProblemNotFixed
         expr: ALERTS{alertstate="firing", severity="critical", alertname!="ProblemNotFixed"}
