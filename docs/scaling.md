@@ -2,16 +2,21 @@
 
 ## Measured on one instance
 
-`loadtest/fans.js` (k6) lets fans join over 15 seconds, then drops all of them at once and brings them back with their last `seq`. Server, MySQL and k6 shared one laptop (Intel i5-1235U, Windows), so there is no real network delay.
+**Highest load that kept every rule: 2,000 fans**, five runs out of five. Server, MySQL and k6 shared one laptop (Intel i5-1235U, 8 GB, Windows), so this is a figure for that laptop, with no real network delay.
 
-| Fans | Ball delay, median | p99 | Missed balls | Back after the drop, median | Slowest |
-|---|---|---|---|---|---|
-| 50 | 5 ms | 13 ms | 0 | 0.5 s | 0.7 s |
-| 500 | 10 ms | 35 ms | 0 | 0.5 s | 0.7 s |
-| 2,000 | 30 ms | 117 ms | 0 | 0.7 s | 1.0 s |
-| 5,000 | 60 ms | 288 ms | 0 | 4.2 s | 11.1 s |
+`loadtest/fans.js` (k6) lets fans join gradually, then drops all of them at once and brings them back with their last `seq`. Five more fans log in, predict and chat throughout. A run passes only if every ball reaches every connected fan within 1 second, a new ball comes at least every 3 seconds, nobody misses a ball, and every login, prediction and chat message works.
 
-Delivery is comfortable at 5,000. The weak point is everyone returning together: at 5,000 the machine refused many first attempts, and fans got in on a later try. All of them resumed without a gap. In an earlier run with a simpler script, 552 of 10,000 fans could not connect at all.
+| Fans | Runs passed | Slowest ball delivery | Longest gap between balls |
+|---|---|---|---|
+| 50 | 1 of 1 | 22 ms | 2.5 s |
+| 1,000 | 1 of 1 | 73 ms | 2.6 s |
+| 2,000 | 5 of 5 | 118 ms | 2.7 s |
+| 2,500 | 3 of 6 | 103 ms in the run checked | 3.4 s |
+| 5,000 | 0 of 1 | 311 ms | 3.4 s |
+
+Delivery is not what fails first. The gap between balls is: when everyone returns together, one Node process handles thousands of handshakes, each with database reads, and the next ball waits its turn. At 5,000 fans that process filled its CPU core. Reading the match from memory during a handshake is the next thing to try.
+
+One of the failed runs at 2,500 was a fan who appeared to skip two balls. k6 discards messages that arrive before it marks a connection open, which fits. A separate check with the `ws` library made 20,000 reconnects with no skipped ball.
 
 ## Two instances
 
