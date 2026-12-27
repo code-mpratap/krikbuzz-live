@@ -4,5 +4,5 @@
 - [../ARCHITECTURE.md](../ARCHITECTURE.md): components, realtime flow, prediction locking
 - [data-model.md](data-model.md): MySQL tables and why each key exists
 - [ai-guardrails.md](ai-guardrails.md): how the AI is kept from inventing statistics
-- [monitoring.md](monitoring.md): the /metrics page, and when to add an instance
+- [monitoring.md](monitoring.md): the /metrics page, Prometheus, Grafana and alerts, and when to add an instance
 - [scaling.md](scaling.md): two instances, and what breaks first at 100,000 fans

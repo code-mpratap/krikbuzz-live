@@ -6,12 +6,10 @@
 
 ## What to watch
 
-The app publishes these numbers. Collecting them, drawing graphs and sending alerts needs a Prometheus-compatible service, which is not part of this repository.
-
 | Metric | Meaning | Add an instance when |
 |---|---|---|
 | `krikbuzz_connected_fans` | Fans on this instance, by match | the total stays above 1,300 |
-| `krikbuzz_ball_gap_seconds` | Time between balls. The limit is 3 seconds | any gap is over 2.8 seconds |
+| `krikbuzz_ball_gap_seconds` | Time between balls. The limit is 3 seconds | more than 1% of gaps are over 2.8 seconds |
 | `nodejs_eventloop_lag_max_seconds` | Longest time the process was stuck since the last read | it stays above 0.25 |
 | `process_cpu_seconds_total` | CPU used by this process | it stays above 70% of one core |
 
@@ -19,25 +17,27 @@ The app publishes these numbers. Collecting them, drawing graphs and sending ale
 
 Watch this process's CPU, not the whole machine's: most of the work runs on one core, so a machine with many cores can look idle while the app is full.
 
-## Example alert rules
+A new instance only receives fans who join after it starts. Those already connected stay where they are, so add it early, and before a big match rather than during it. More than one instance needs `REDIS_URL`.
 
-Starting points, not yet run against a live Prometheus.
+## Run Prometheus, Grafana and alerts
 
-```yaml
-groups:
-  - name: krikbuzz
-    rules:
-      - alert: TooManyFansOnOneInstance
-        expr: sum by (instance) (krikbuzz_connected_fans) > 1300
-        for: 5m
-      - alert: BallsComingLate
-        expr: sum by (instance) (increase(krikbuzz_ball_gap_seconds_count[5m])) - sum by (instance) (increase(krikbuzz_ball_gap_seconds_bucket{le="2.8"}[5m])) > 0
-      - alert: BallsStopped
-        expr: sum by (instance) (increase(krikbuzz_ball_gap_seconds_count[1m])) == 0
-        for: 1m
-      - alert: ProcessBusy
-        expr: rate(process_cpu_seconds_total[2m]) > 0.7
-        for: 5m
+`monitoring/` holds a ready setup for Docker. It listens on your computer only, and watches for as long as it runs.
+
+1. Put the same token in two places: `METRICS_TOKEN` in the app's `.env`, and the file `monitoring/secrets/metrics_token`. Git ignores both.
+2. For Slack messages, create an [incoming webhook](https://api.slack.com/messaging/webhooks) and save its link in `monitoring/secrets/slack_webhook`. Without it, alerts still show in Prometheus and Grafana.
+3. To watch the live app, add its address in `monitoring/targets/krikbuzz.yml`.
+4. Start it:
+
+```sh
+docker compose -f monitoring/docker-compose.yml up -d
+docker compose -f monitoring/docker-compose.yml down   # stop
 ```
 
-A new instance only receives fans who join after it starts. Those already connected stay where they are, so add it early, and before a big match rather than during it. More than one instance needs `REDIS_URL`.
+- Graphs: http://localhost:3001
+- Alerts: http://localhost:9090/alerts
+
+## Alerts
+
+The rules are in `monitoring/alerts.yml`: app down, too many fans on one instance, balls late, balls stopped, process busy, event loop stuck. `monitoring/alerts.test.yml` checks when each one fires.
+
+Tried for real on a laptop, with a stand-in for Slack: 1,400 fans raised `TooManyFansOnOneInstance` after 5 minutes, stopping the app raised `AppDown`, and both sent a message when solved.
