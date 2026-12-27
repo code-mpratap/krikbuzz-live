@@ -51,3 +51,39 @@ Add a server. If there are few fans, something else is using the CPU: check the 
 ## EventLoopStuck
 
 Same as ProcessBusy.
+
+## MemoryHigh
+
+Compare "Memory of the app" with "Fans per instance". If both rise, add a server. If only memory rises, it is a leak: restart the app to get time, then look at the last change.
+
+## BallsDeliveredLate
+
+Check CPU first: if it is high, add a server. If it is low, look at "Wait for MySQL" and Redis.
+
+## ApiSlow
+
+"API answer time" shows which route. If "Wait for MySQL" is high too, follow DatabaseSlow. If CPU is high, follow ProcessBusy.
+
+## DatabaseDown
+
+Critical. No ball can be bowled. Check that MySQL is running and `DATABASE_URL` is right. The app reconnects by itself.
+
+## DatabaseSlow
+
+Do not add an app server: it adds load. Look for a slow query (`SHOW FULL PROCESSLIST`), then for a missing index, then give MySQL more CPU or memory.
+
+## DatabaseConnectionsHigh
+
+Each app server opens up to 20. Close other programs that use this MySQL, or raise `max_connections`.
+
+## RedisDown
+
+Critical. With several servers, balls travel through Redis, so fans stop getting them. Restart Redis. Fans get the missed balls when the next one arrives.
+
+## RedisMemoryHigh
+
+Give Redis more memory. The app keeps little there, so check what else uses it.
+
+## DiskAlmostFull
+
+Free space on that machine. If MySQL runs there too, do it soon: a full disk stops the match.

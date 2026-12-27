@@ -12,6 +12,27 @@
 | `krikbuzz_ball_gap_seconds` | Time between balls. The limit is 3 seconds | more than 1% of gaps are over 2.8 seconds |
 | `nodejs_eventloop_lag_max_seconds` | Longest time the process was stuck since the last read | it stays above 0.25 |
 | `process_cpu_seconds_total` | CPU used by this process | it stays above 70% of one core |
+| `krikbuzz_ball_delivery_seconds` | From a ball being bowled to it leaving the server for each fan | CPU is high too, and more than 1% take over 1 second |
+
+## Find what is full first
+
+Another app server only helps when the app itself is full. Check these before adding one:
+
+| Metric | What is full | What helps |
+|---|---|---|
+| `process_resident_memory_bytes` against `krikbuzz_memory_limit_bytes` | App memory | Rising with fans: another server. Rising while fans stay the same: a leak, so fix the code |
+| `krikbuzz_api_seconds` | Nothing by itself: it shows fans are waiting | Look at CPU, then MySQL |
+| `krikbuzz_database_seconds`, `krikbuzz_mysql_running` | MySQL | A better query or index, then a bigger MySQL. Another app server adds load |
+| `krikbuzz_mysql_connections` against its limit | MySQL connections | A higher limit. Each app server opens up to 20 |
+| `krikbuzz_redis_memory_bytes`, `krikbuzz_redis_commands_total` | Redis | A bigger Redis |
+| `krikbuzz_network_bytes_total` | Network | Another server, or smaller messages |
+| `krikbuzz_disk_used_ratio` | Disk where the app runs | Free space |
+
+The app asks MySQL and Redis for these numbers itself, so nothing extra has to run. It cannot see their CPU or disk: read those on the host's own page.
+
+Delivery time ends when the ball leaves the server. The time over the fan's own internet is not in it.
+
+## Notes on the numbers
 
 1,300 is about 65% of the 2,000 fans one instance handled in the [load test](scaling.md) on a laptop. Measure again on the real server and change it.
 
@@ -51,7 +72,7 @@ docker compose -f monitoring/docker-compose.yml down   # stop
 
 ## Alerts
 
-The rules are in `monitoring/alerts.yml`: app down, too many fans on one instance, balls late, balls stopped, process busy, event loop stuck, errors happening, app keeps restarting. Each message links to its steps in the [runbook](runbook.md).
+The rules are in `monitoring/alerts.yml`: app down, too many fans on one instance, balls late, balls stopped, process busy, event loop stuck, errors happening, app keeps restarting, memory high, balls delivered late, API slow, MySQL down, slow or short of connections, Redis down or short of memory, disk almost full. Each message links to its steps in the [runbook](runbook.md).
 
 **Escalation:** a critical alert that still fires after 10 minutes also goes to the lead. It goes by time only: nobody can mark an alert as "I am on it". That needs a service such as PagerDuty. `monitoring/alerts.test.yml` checks when each one fires.
 
