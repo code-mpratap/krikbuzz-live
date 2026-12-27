@@ -94,6 +94,20 @@ const TABLES = [
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (kind, input_hash)
   )`,
+  `CREATE TABLE IF NOT EXISTS settings (
+    name VARCHAR(40) PRIMARY KEY,
+    value JSON NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+    match_id VARCHAR(40) NOT NULL,
+    endpoint_hash CHAR(64) NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    subscription JSON NOT NULL,
+    PRIMARY KEY (match_id, endpoint_hash),
+    KEY by_endpoint (endpoint_hash),
+    CONSTRAINT push_match FOREIGN KEY (match_id) REFERENCES matches(id),
+    CONSTRAINT push_user FOREIGN KEY (user_id) REFERENCES users(id)
+  )`,
   `CREATE TABLE IF NOT EXISTS innings_summaries (
     match_id VARCHAR(40) NOT NULL,
     round_no INT UNSIGNED NOT NULL,

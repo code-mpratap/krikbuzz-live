@@ -12,3 +12,5 @@ Defined in `server/db.ts`. A match has rounds, a round has two innings. The demo
 - **commentary_lines:** AI-written lines per situation, with placeholders.
 - **ai_cache:** earlier moderation and question-routing results.
 - **innings_summaries:** one per innings.
+- **push_subscriptions:** browsers that asked for wicket alerts, per match.
+- **settings:** the key pair used to sign push messages.
