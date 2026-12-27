@@ -34,7 +34,8 @@ export function App() {
   }, [id]);
   useEffect(() => {
     const expired = () => { setSession(null); setAuth('login'); };
-    const back = () => setRoute(routeFromUrl());
+    // A dialog belongs to the page it was opened on, so leaving that page closes it.
+    const back = () => { setRoute(routeFromUrl()); setCreating(false); setAuth(null); };
     window.addEventListener('session-expired', expired);
     window.addEventListener('popstate', back);
     return () => { window.removeEventListener('session-expired', expired); window.removeEventListener('popstate', back); };

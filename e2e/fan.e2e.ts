@@ -138,6 +138,9 @@ test('an admin lands on the admin dashboard and can pause a match', async ({ pag
   await page.getByRole('button', { name: 'New match' }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'New match' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Featured match' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('two tabs of one browser can hold two different logins', async ({ page, context }) => {
