@@ -38,7 +38,7 @@ describe.skipIf(!redisUrl || !db)('two instances with Redis', () => {
     for (const port of PORTS) {
       servers.push(spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
         stdio: ['ignore', 'ignore', 'inherit'],
-        env: { ...process.env, NODE_ENV: 'test', PORT: String(port), DATABASE_URL: db, REDIS_URL: redisUrl, BALL_INTERVAL_MS: '250', JWT_SECRET: 'test', GROQ_API_KEY: '', GEMINI_API_KEY: '', LLM_API_KEY: '' },
+        env: { ...process.env, NODE_ENV: 'test', PORT: String(port), DATABASE_URL: db, REDIS_URL: redisUrl, BALL_INTERVAL_MS: '250', JWT_SECRET: 'test', GROQ_API_KEY: '', GEMINI_API_KEY: '', LLM_API_KEY: '', METRICS_TOKEN: 'metrics-test' },
       }));
       for (let i = 0; !(await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.ok, () => false)); i++) {
         if (i > 200) throw new Error('server did not start');
@@ -54,6 +54,15 @@ describe.skipIf(!redisUrl || !db)('two instances with Redis', () => {
     for (const f of fans) { expect(consecutive(f.seqs)).toBe(true); f.ws.close(); }
     expect(Math.max(...fans.flatMap((f) => f.late))).toBeLessThan(1000);
   }, 30_000);
+
+  it('both instances report on Redis', async () => {
+    for (const port of PORTS) {
+      const text = await (await fetch(`http://127.0.0.1:${port}/metrics`, { headers: { authorization: 'Bearer metrics-test' } })).text();
+      expect(text).toMatch(/^krikbuzz_redis_up 1$/m);
+      expect(Number(/^krikbuzz_redis_memory_bytes (\d+)/m.exec(text)?.[1])).toBeGreaterThan(0);
+      expect(Number(/^krikbuzz_redis_commands_total (\d+)/m.exec(text)?.[1])).toBeGreaterThan(0);
+    }
+  });
 
   it('chat crosses instances and the rate limit is shared', async () => {
     const { token } = (await post(PORTS[0], '/auth/signup', { email: `s${Date.now()}@example.com`, password: 'password123', name: 'S' })).body;

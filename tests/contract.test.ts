@@ -113,7 +113,6 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     for (const name of ['ball_delivery_seconds_count', 'mysql_connections', 'mysql_connections_limit', 'mysql_statements_total', 'mysql_data_bytes', 'memory_limit_bytes', 'disk_used_ratio', 'network_bytes_total{direction="sent"}', 'database_seconds_count{kind="query"}']) {
       expect(value(`krikbuzz_${name}`), name).toBeGreaterThan(0);
     }
-    if (process.env.TEST_REDIS_URL) expect(value('krikbuzz_redis_up')).toBe(1);
     expect(text).toMatch(/krikbuzz_api_seconds_count\{method="GET",route="\/api\/matches",status="200"\}|krikbuzz_api_seconds_count\{method="GET",route="\/api\/health",status="200"\}/);
     expect(text).not.toContain('route="/api/matches/demo');
     c.forEach((x) => x.ws.close());
