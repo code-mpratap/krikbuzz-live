@@ -3,6 +3,7 @@ import { answerFrom, findPlayer, keywordPlan } from '../server/ai/ask.ts';
 import { commentaryFor, validLine } from '../server/ai/commentary.ts';
 import { withoutPersonalData } from '../server/log.ts';
 import { fill, plainLine, withPlace, ZONES_HI } from '../shared/commentary.ts';
+import { ENGLISH } from '../shared/english.ts';
 import { HINDI } from '../shared/hindi.ts';
 import { SHOT_ZONES, SHOTS, ZONES } from '../shared/engine.ts';
 import { locallyBlocked } from '../server/ai/moderation.ts';
@@ -74,6 +75,9 @@ describe('commentary in two languages', () => {
   it('has Hindi lines for every shot, and never a different place', () => {
     const keys = Object.entries(SHOTS).flatMap(([s, shots]) => shots.map((x) => `${s}|${x}`));
     expect(Object.keys(HINDI).sort()).toEqual(keys.sort());
+    expect(Object.keys(ENGLISH).sort()).toEqual(keys.sort());
+    // Our own lines keep the same rules as the AI's.
+    for (const [key, lines] of Object.entries(ENGLISH)) { expect(lines.length).toBeGreaterThan(2); for (const line of lines) expect(validLine(key, line), `${key}: ${line}`).toBe(true); }
     for (const [key, lines] of Object.entries(HINDI)) for (const line of lines) {
       for (const [zone, hindi] of Object.entries(ZONES_HI)) if (!key.includes(zone)) expect(line, key).not.toContain(hindi);
       expect(line.replace(/\{(batter|bowler|fielder|zone)\}/g, '')).not.toMatch(/[{}\d]/);

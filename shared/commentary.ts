@@ -18,7 +18,7 @@ export const fill = (line: string, b: Told, lang: Lang = 'en') =>
 
 const PLAIN: Record<Lang, Record<string, string>> = {
   en: {
-    bowled: 'Bowled! {bowler} hits the stumps and {batter} has to go.', caught: 'Caught! {fielder} holds on and {bowler} has {batter}.',
+    bowled: 'BOWLED! {bowler} hits the stumps and {batter} has to go!', caught: 'CAUGHT! {fielder} holds on and {bowler} has {batter}!',
     lbw: 'LBW! {bowler} traps {batter} in front.', stumped: 'Stumped! {fielder} is quick and {batter} is out of the crease.',
     'run out': 'Run out! {fielder} finds {out} short of the crease.',
     wide: '{bowler} strays and the umpire signals wide.', wides: '{bowler} strays wide and it costs {n}.',
@@ -26,9 +26,9 @@ const PLAIN: Record<Lang, Record<string, string>> = {
     bye: 'Past {batter} and the keeper, and they run a bye.', byes: 'Past {batter} and the keeper for {n} byes.',
     legbye: 'Off the pads of {batter} for a leg bye.', legbyes: 'Off the pads of {batter} for {n} leg byes.',
     '0': '{bowler} to {batter}, no run.', '1': '{bowler} to {batter}, a single.', more: '{bowler} to {batter}, {runs} runs.',
-    '4': 'Four! {batter} finds the rope off {bowler}.', '6': 'Six! {batter} clears the rope off {bowler}.',
+    '4': 'FOUR! {batter} finds the rope off {bowler}!', '6': 'SIX! {batter} clears the rope off {bowler}!',
     '1at': '{batter} takes a single towards {zone}.', '2at': '{batter} finds the gap at {zone} and comes back for two.', '3at': '{batter} places it past {zone} and they run three.',
-    '4at': 'Four! {batter} beats the field at {zone}.', '6at': 'Six! {batter} clears the rope over {zone}.',
+    '4at': 'FOUR! {batter} beats the field at {zone}!', '6at': 'SIX! {batter} clears the rope over {zone}!',
     over: 'Over {zone}.', taken: 'Taken at {zone}.', towards: 'Towards {zone}.',
   },
   // Written so that no verb depends on whether the player is a man or a woman.

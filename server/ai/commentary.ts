@@ -1,4 +1,5 @@
 import { fill, plainLine, withPlace, type Lang } from '../../shared/commentary.ts';
+import { ENGLISH } from '../../shared/english.ts';
 import { SHOTS, situationOf, ZONES } from '../../shared/engine.ts';
 import { HINDI } from '../../shared/hindi.ts';
 import type { Ball } from '../../shared/types.ts';
@@ -11,6 +12,7 @@ import { askJson, llmReady, withinBudget } from './llm.ts';
  * A ball every 2.5 s is about 34,500 a day, far past any small LLM quota. So the model writes reusable lines per
  * situation ("4|cover drive") with placeholders, and each ball's real names are filled in here. The model never sees
  * or writes a score, which is why a line cannot contain a wrong one.
+ * It adds to the hand-written lines in shared/english.ts, so commentary is lively without any model too.
  * Hindi lines are written by hand in shared/hindi.ts. Both languages are filled from the same ball, so they cannot
  * disagree on who, what or where.
  */
@@ -18,6 +20,8 @@ const library = new Map<string, string[]>();
 const lastUsed = new Map<string, string>();
 const PLACEHOLDERS = ['batter', 'bowler', 'nonStriker', 'fielder', 'zone'];
 const WANTED = 6;
+/** Stored in front of each situation. Changing it retires the lines written in an older style. */
+const STYLE = 'v2:';
 
 /** True when the ball is one the reusable lines describe correctly. */
 const ordinary = (b: Ball) => !!b.shot && b.extras <= 1 && !(b.extraType === 'noball' && b.batRuns > 0)
@@ -53,13 +57,13 @@ export function validLine(key: string, line: unknown): line is string {
 
 export function commentaryFor(b: Ball, lang: Lang = 'en'): { text: string; source: 'ai' | 'template' } {
   const key = keyOf(b);
-  const written = lang === 'hi' ? HINDI[key] : library.get(key);
+  const written = lang === 'hi' ? HINDI[key] : [...(ENGLISH[key] ?? []), ...(library.get(key) ?? [])];
   const lines = ordinary(b) ? (written ?? []).filter((l) => b.zone || !l.includes('{zone}')) : [];
   const fresh = lines.filter((l) => l !== lastUsed.get(lang + key));
   const line = fresh[Math.floor(Math.random() * fresh.length)] ?? lines[0];
   if (!line) return { text: plainLine(b, lang), source: 'template' };
   lastUsed.set(lang + key, line);
-  return { text: withPlace(fill(line, b, lang), b, lang), source: lang === 'hi' ? 'template' : 'ai' };
+  return { text: withPlace(fill(line, b, lang), b, lang), source: lang === 'en' && library.get(key)?.includes(line) ? 'ai' : 'template' };
 }
 
 /** Runs after the ball has already gone out, so a slow database or model can never delay the feed. */
@@ -72,19 +76,21 @@ export function commentOn(b: Ball) {
   run('UPDATE balls SET commentary = ?, commentary_hi = ? WHERE match_id = ? AND seq = ?', [text, textHi, b.matchId, b.seq]).catch((e) => log.error('commentary', e));
 }
 
-const SYSTEM = `You write one-line live commentary for a cricket app, in lively simple English with an occasional common Hinglish word.
+const SYSTEM = `You write one-line live commentary for a cricket app, like an excited TV commentator: short bursts, exclamation marks, and the key word in capitals (SHOT!, FOUR!, SIX!, BOWLED!). Calm and dry for a dot or a single, wild for a boundary or a wicket. Simple words.
 You get delivery types as "result|how". For each, write ${WANTED} different lines.
 Rules:
 - Use the placeholders {batter} and {bowler} exactly as written, in Latin letters. Use {zone} (a field position) in at least half of the lines where runs are scored. Use {fielder} only for caught, stumped and run out.
 - Never name a field position or direction yourself (no "straight", "fine", "leg side"): the app fills {zone}.
-- Describe only what the delivery type says. Never mention a score, over, milestone, record, crowd, weather, match situation or any other player.
+- Describe only what the delivery type says. Never mention a score, over, milestone, record, crowd, weather, swing, spin, pace, pitch, which part of the stumps was hit, match situation or any other player.
 - No digits. No number words except the runs of that very ball.
-- dot means no run was scored. Under 110 characters per line.
+- dot means no run was scored. Under 120 characters per line.
+- The style to match, never to copy: ${JSON.stringify(['4|pull shot', '6|lofted drive', 'bowled|yorker', 'dot|defended', '1|pushed for a single'].map((k) => ENGLISH[k][0]))}
 Answer with JSON: {"lines": {"<delivery type>": ["...", "..."]}}`;
 
 async function load() {
   library.clear();
-  for (const r of await rows('SELECT situation, line FROM commentary_lines')) {
+  for (const { situation, line } of await rows('SELECT situation, line FROM commentary_lines WHERE situation LIKE ?', [`${STYLE}%`])) {
+    const r = { situation: situation.slice(STYLE.length), line };
     // Checked again on every start, so a stricter rule also covers lines written before it.
     if (!validLine(r.situation, r.line)) continue;
     library.set(r.situation, [...(library.get(r.situation) ?? []), r.line]);
@@ -108,7 +114,7 @@ export async function buildLibrary() {
       const out = await askJson({ system: SYSTEM, user: JSON.stringify(batch), tier: 'smart', timeoutMs: 40_000, maxTokens: 4000 });
       for (const key of batch) {
         for (const line of (Array.isArray(out?.lines?.[key]) ? out.lines[key] : []).filter((l: unknown) => validLine(key, l))) {
-          await run('INSERT IGNORE INTO commentary_lines (situation, line) VALUES (?, ?)', [key, line]);
+          await run('INSERT IGNORE INTO commentary_lines (situation, line) VALUES (?, ?)', [STYLE + key, line]);
         }
       }
       await load();
