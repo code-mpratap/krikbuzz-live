@@ -3,6 +3,7 @@ import { plainLine, type Lang } from '../../shared/commentary.ts';
 import { buildScorecard } from '../../shared/cricket.ts';
 import type { Ball, MatchResult, MatchView } from '../../shared/types.ts';
 import { api, type Session } from './api.ts';
+import { storyOf } from '../../shared/story.ts';
 import { Scorer } from './Scorer.tsx';
 import { Ground } from './Ground.tsx';
 import { Ask, Chat, Predict } from './Panels.tsx';
@@ -32,6 +33,9 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).get('tab') === 'scorecard' ? 'Scorecard' : 'Live'));
   const wide = useWide();
   const m = data.match;
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('krikbuzz.lang') === 'hi' ? 'hi' : 'en'));
+  const speak = (l: Lang) => { setLang(l); localStorage.setItem('krikbuzz.lang', l); };
+  const story = useMemo(() => storyOf(data.balls, m?.oversLimit ?? 20), [data.balls, m?.oversLimit]);
   const result = useResults(m ? roundsOf([m]) : '')?.find((r) => r.matchId === id);
 
   if (error) return <main className="pb-24 wide:pb-12"><div className={state} role="alert"><h2 className={stateTitle}>We could not load this match</h2><p>{error}</p><button className={primary} onClick={retry}>Try again</button></div></main>;
@@ -41,7 +45,7 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
     : view === 'Overs' ? <Overs m={m} balls={data.balls} />
     : view === 'Graphs' ? <Graphs m={m} balls={data.balls} />
     : view === 'Squads' ? <Squads m={m} balls={data.balls} />
-    : <><LiveTables m={m} balls={data.balls} />{result && <LastResult result={result} now={m.status === 'completed'} />}<WicketAlerts id={id} session={session} needLogin={needLogin} /><Feed data={data} session={session} onStarted={onStarted} /></>;
+    : <><LiveTables m={m} balls={data.balls} />{result && <LastResult result={result} now={m.status === 'completed'} />}<WicketAlerts id={id} session={session} needLogin={needLogin} /><Feed data={data} story={story} lang={lang} speak={speak} session={session} onStarted={onStarted} /></>;
   const views = (
     <nav className="flex overflow-x-auto border-b border-line bg-paper px-2 wide:px-gutter" aria-label="Match">
       {VIEWS.map((v) => <button key={v} aria-current={v === view ? 'true' : undefined} onClick={() => setView(v)} className="min-h-[48px] border-b-4 border-transparent px-[.8rem] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-team aria-[current]:font-bold aria-[current]:text-ink wide:px-4">{v}</button>)}
@@ -182,11 +186,9 @@ function LastResult({ result, now }: { result: MatchResult; now: boolean }) {
   );
 }
 
-function Feed({ data, session, onStarted }: { data: MatchData; session: Session | null; onStarted: () => void }) {
+function Feed({ data, story, lang, speak, session, onStarted }: { data: MatchData; story: ReturnType<typeof storyOf>; lang: Lang; speak: (l: Lang) => void; session: Session | null; onStarted: () => void }) {
   const [all, setAll] = useState(false);
   const [highlights, setHighlights] = useState(false);
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('krikbuzz.lang') === 'hi' ? 'hi' : 'en'));
-  const speak = (l: Lang) => { setLang(l); localStorage.setItem('krikbuzz.lang', l); };
   const [error, setError] = useState('');
   const m = data.match!;
   const act = async (what: 'simulate' | 'pause') => {
@@ -229,7 +231,7 @@ function Feed({ data, session, onStarted }: { data: MatchData; session: Session 
             <div className={`grid grid-cols-[2.5rem_44px_1fr] items-start gap-2 border-b border-line px-4 py-[.7rem] ${b.wicket ? 'bg-ball text-white' : b.batRuns === 6 ? 'bg-cream' : b.batRuns === 4 ? 'bg-[#e4f6ea]' : 'bg-paper'}`}>
             <span className={`font-display text-[1.05rem]/[36px] font-bold tabular-nums ${b.wicket ? '' : 'text-muted'}`}>{b.over - 1}.{b.ballInOver}</span>
             <Chip b={b} onRed className="justify-self-center" />
-            <p lang={lang} className={`pt-[.35rem] wrap-anywhere ${b.wicket || b.batRuns === 6 || b.batRuns === 4 ? 'font-semibold' : ''}`}>{(lang === 'hi' ? b.commentaryHi : b.commentary) ?? plainLine(b, lang)}</p>
+            <p lang={lang} className={`pt-[.35rem] wrap-anywhere ${b.wicket || b.batRuns === 6 || b.batRuns === 4 ? 'font-semibold' : ''}`}>{(lang === 'hi' ? b.commentaryHi : b.commentary) ?? plainLine(b, lang)}{story.has(b.seq) && <span className="mt-[.15rem] block font-bold">{story.get(b.seq)![lang]}</span>}</p>
             </div>
           </li>
         ))}

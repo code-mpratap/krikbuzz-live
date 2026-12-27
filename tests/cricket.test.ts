@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bucketFor, buildScorecard, nextOverSlot, oversText, playerOfTheMatch, pointsFor, resultText, runRate } from '../shared/cricket.ts';
+import { storyOf } from '../shared/story.ts';
 import { initialState, seededRng, step, type Outcome } from '../shared/engine.ts';
 import { COMETS, METEORS } from '../shared/teams.ts';
 import type { Ball, MatchState } from '../shared/types.ts';
@@ -44,6 +45,41 @@ describe('scoring rules', () => {
   });
   it('recognises a tie', () => {
     expect(play(start(1), Array(12).fill(out({}))).s.result).toBe('Match tied');
+  });
+});
+
+describe('what a ball means for the match', () => {
+  const told = (os: Outcome[], limit = 1) => {
+    const balls = play(start(limit), os).steps.map((r, i) => ({ ...r.ball, seq: i + 1, matchId: 'm', ts: 0, commentary: null, commentaryHi: null }) as Ball);
+    const story = storyOf(balls, limit);
+    return { balls, at: (i: number) => story.get(i + 1)?.en, hi: (i: number) => story.get(i + 1)?.hi };
+  };
+  it('counts boundaries, wickets and the score', () => {
+    const t = told([out({ batRuns: 6 }), out({ batRuns: 6 }), out({ wicket: 'bowled' })]);
+    const [who] = METEORS.players;
+    expect(t.at(0)).toBeUndefined();
+    expect(t.at(1)).toBe(`Back to back boundaries for ${who}!`);
+    expect(t.at(2)).toBe(`${who} made 12 off 3. Mumbai Meteors are 12 for 1.`);
+    expect(t.hi(2)).toContain('1 विकेट पर 12');
+  });
+  it('feels the pressure of dot balls', () => {
+    const t = told([...Array(5).fill(out({}))], 2);
+    expect([t.at(2), t.at(3), t.at(4)]).toEqual([undefined, '4 dot balls in a row. The pressure is building!', undefined]);
+  });
+  it('calls a fifty for the batter, once', () => {
+    const t = told([...Array(6).fill(out({ batRuns: 6 })), ...Array(24).fill(out({ batRuns: 6 }))], 20);
+    const fifties = t.balls.map((_, i) => t.at(i)).filter((s) => s?.startsWith('That is 50 up'));
+    expect(fifties.length).toBe(new Set(fifties).size);
+    expect(fifties[0]).toMatch(/off 9 balls!$/);
+  });
+  it('says what is left to chase, and ends with the same result as the match', () => {
+    const t = told([...Array(6).fill(out({ batRuns: 1 })), out({ batRuns: 2 }), out({ batRuns: 6 })]);
+    expect(t.at(5)).toBe('6 for 0 after 1 over.');
+    expect(t.at(6)).toBe('Chennai Comets need 5 from 5 balls.');
+    expect(t.at(7)).toBe('Chennai Comets won by 10 wickets!');
+    const tied = told([...Array(6).fill(out({ batRuns: 1 })), ...Array(6).fill(out({ batRuns: 1 }))]);
+    expect(tied.at(11)).toBe('Match tied!');
+    expect(tied.hi(11)).toBe('मैच टाई!');
   });
 });
 
