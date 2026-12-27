@@ -55,7 +55,8 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
       <Scoreboard m={m} balls={data.balls} connection={connection} heardAt={data.heardAt} compact={!wide && tab !== 'Live'} />
       {wide ? (
         <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(330px,1fr)] items-start gap-6 px-gutter py-5">
-          <div>{tabs(['Live', 'Scorecard'], 'Match', tab === 'Scorecard' ? 'Scorecard' : 'Live')}{main}</div>
+          {/* When content above changes, the browser keeps one thing still on the screen. It must be the right side, not this growing list. */}
+          <div className="[overflow-anchor:none]">{tabs(['Live', 'Scorecard'], 'Match', tab === 'Scorecard' ? 'Scorecard' : 'Live')}{main}</div>
           <div className="grid gap-4">{side.Predict}{side.Ask}{side.Chat}</div>
         </div>
       ) : (
@@ -239,7 +240,7 @@ function Feed({ data, session, onStarted }: { data: MatchData; session: Session 
         <button className={language} aria-pressed={lang === 'en'} onClick={() => speak('en')}>English</button>
         <button className={language} aria-pressed={lang === 'hi'} onClick={() => speak('hi')} lang="hi">हिंदी</button>
       </div>
-      <ol className="wide:overflow-hidden wide:rounded-[20px]">
+      <ol className="relative wide:max-h-[85vh] wide:overflow-y-auto wide:rounded-[20px]" tabIndex={0} aria-label="Balls, newest first">
         {shown.map((b) => (
           <li key={b.seq} className={`grid grid-cols-[2.5rem_44px_1fr] items-start gap-2 border-b border-line px-4 py-[.7rem] ${b.wicket ? 'bg-ball text-white' : b.batRuns === 6 ? 'bg-cream' : b.batRuns === 4 ? 'bg-[#e4f6ea]' : 'bg-paper'}`}>
             <span className={`font-display text-[1.05rem]/[36px] font-bold tabular-nums ${b.wicket ? '' : 'text-muted'}`}>{b.over - 1}.{b.ballInOver}</span>

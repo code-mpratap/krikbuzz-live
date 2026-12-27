@@ -34,6 +34,24 @@ test('new balls appear by themselves, and the page fits the screen', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('new balls do not move the chat while a fan is using it', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'on a phone the chat has its own tab');
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await open(page);
+  await expect.poll(() => feed(page).count(), { timeout: 40_000 }).toBeGreaterThan(8);
+  const box = page.getByRole('log', { name: 'Messages' });
+  // Reading down the list, with a ball at the top of the screen, is when the browser used to move the page.
+  await feed(page).nth(4).evaluate((e) => scrollBy(0, e.getBoundingClientRect().top + 10));
+  await page.waitForTimeout(300);
+  const before = (await box.boundingBox())!.y;
+  const first = await feed(page).first().innerText();
+  await page.waitForTimeout(8000);
+  expect(await feed(page).first().innerText()).not.toBe(first);
+  expect(Math.abs((await box.boundingBox())!.y - before)).toBeLessThan(2);
+  // Text for screen readers must stay inside the list's own box, or it stretches the page with empty space.
+  expect(await feed(page).first().locator('.sr-only').evaluate((e) => !!(e as HTMLElement).offsetParent?.closest('ol'))).toBe(true);
+});
+
 test('a fan signs up and predicts an over once', async ({ page }) => {
   await open(page);
   await signUp(page);
