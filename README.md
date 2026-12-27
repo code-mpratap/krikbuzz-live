@@ -14,6 +14,7 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 - **Chat:** real time, 5 messages per 10 seconds, abuse blocked by a word list plus an AI check.
 - **Admin:** create a match from the eight squads or a new team, pick each playing XI, then start, pause and resume it.
 - **Commentary in English or Hindi:** each fan picks one, and both name the same place the ground shows.
+- **A page for each role:** a public home page, a fan dashboard with points and predictions, and an admin dashboard to run matches. [Who can do what](docs/access-control.md).
 - **AI:** English commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
 - **Real matches:** an admin can score a match ball by ball, or a data feed can send it, with corrections after a review. `npm run feed` plays a real past match by itself.
 - **Extras:** push notifications for wickets, an installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
@@ -79,6 +80,7 @@ For graphs, logs and alerts, see [monitoring](docs/monitoring.md#run-prometheus-
 - `POST /api/matches/:id/feed` reports a ball of a [real match](docs/real-matches.md) (admin or `FEED_TOKEN`)
 - `POST /api/matches` `{teams, venue, oversLimit, start, feed}` (admin): `teams` is two of `{name, short, players}` with 11 players each
 - `POST /api/matches/:id/simulate` and `POST /api/matches/:id/pause` (admin)
+- `GET /api/me/dashboard` (own predictions), `GET /api/admin/overview` (admin)
 - `WS /ws?matchId=<id>&since=<seq>`
 
 Details the routes share:
