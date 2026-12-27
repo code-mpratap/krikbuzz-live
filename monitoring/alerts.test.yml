@@ -1,0 +1,69 @@
+# Checks when each alert fires, without waiting for it:
+#   docker run --rm -v "./monitoring:/m" --entrypoint promtool prom/prometheus:v3.17.0 test rules /m/alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - name: a normal match raises nothing
+    interval: 15s
+    input_series:
+      - { series: 'up{job="krikbuzz", instance="a"}', values: '1x60' }
+      - { series: 'krikbuzz_connected_fans{job="krikbuzz", instance="a", match="demo"}', values: '1200x60' }
+      - { series: 'krikbuzz_ball_gap_seconds_count{job="krikbuzz", instance="a"}', values: '0+6x60' }
+      - { series: 'krikbuzz_ball_gap_seconds_bucket{job="krikbuzz", instance="a", le="2.8"}', values: '0+6x60' }
+      - { series: 'process_cpu_seconds_total{job="krikbuzz", instance="a"}', values: '0+6x60' }
+      - { series: 'nodejs_eventloop_lag_max_seconds{job="krikbuzz", instance="a"}', values: '0.1x60' }
+    alert_rule_test:
+      - { eval_time: 14m, alertname: AppDown }
+      - { eval_time: 14m, alertname: TooManyFansOnOneInstance }
+      - { eval_time: 14m, alertname: BallsComingLate }
+      - { eval_time: 14m, alertname: BallsStopped }
+      - { eval_time: 14m, alertname: ProcessBusy }
+      - { eval_time: 14m, alertname: EventLoopStuck }
+
+  - name: the app is down
+    interval: 15s
+    input_series: [{ series: 'up{job="krikbuzz", instance="a"}', values: '1x4 0x20' }]
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="AppDown", alertstate="firing"})', eval_time: 2m, exp_samples: [] }
+      - { expr: 'count(ALERTS{alertname="AppDown", alertstate="firing"})', eval_time: 3m, exp_samples: [{ value: 1 }] }
+
+  - name: fans are counted over all matches, and a short peak is ignored
+    interval: 15s
+    input_series:
+      - { series: 'krikbuzz_connected_fans{job="krikbuzz", instance="a", match="demo"}', values: '900x60' }
+      - { series: 'krikbuzz_connected_fans{job="krikbuzz", instance="a", match="other"}', values: '500x60' }
+      - { series: 'krikbuzz_connected_fans{job="krikbuzz", instance="b", match="demo"}', values: '1400x8 1000x50' }
+    promql_expr_test:
+      - { expr: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing"}', eval_time: 4m, exp_samples: [] }
+      - expr: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing"}'
+        eval_time: 6m
+        exp_samples: [{ labels: 'ALERTS{alertname="TooManyFansOnOneInstance", alertstate="firing", instance="a"}', value: 1 }]
+
+  - name: a single late ball is ignored, several are not
+    interval: 15s
+    input_series:
+      - { series: 'krikbuzz_ball_gap_seconds_count{job="krikbuzz", instance="a"}', values: '0+6x40' }
+      - { series: 'krikbuzz_ball_gap_seconds_bucket{job="krikbuzz", instance="a", le="2.8"}', values: '0+6x19 119+6x20' }
+      - { series: 'krikbuzz_ball_gap_seconds_count{job="krikbuzz", instance="b"}', values: '0+6x40' }
+      - { series: 'krikbuzz_ball_gap_seconds_bucket{job="krikbuzz", instance="b", le="2.8"}', values: '0+6x19 114+6x20' }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="BallsComingLate", alertstate="firing"})', eval_time: 4m, exp_samples: [] }
+      - expr: 'ALERTS{alertname="BallsComingLate", alertstate="firing"}'
+        eval_time: 6m
+        exp_samples: [{ labels: 'ALERTS{alertname="BallsComingLate", alertstate="firing", instance="b"}', value: 1 }]
+
+  - name: balls stop
+    interval: 15s
+    input_series: [{ series: 'krikbuzz_ball_gap_seconds_count{job="krikbuzz", instance="a"}', values: '0+6x12 72x30' }]
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="BallsStopped", alertstate="firing"})', eval_time: 3m, exp_samples: [] }
+      - { expr: 'count(ALERTS{alertname="BallsStopped", alertstate="firing"})', eval_time: 6m, exp_samples: [{ value: 1 }] }
+
+  - name: the process stays busy and stuck
+    interval: 15s
+    input_series:
+      - { series: 'process_cpu_seconds_total{job="krikbuzz", instance="a"}', values: '0+12x60' }
+      - { series: 'nodejs_eventloop_lag_max_seconds{job="krikbuzz", instance="a"}', values: '0.4x60' }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 4m, exp_samples: [] }
+      - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 8m, exp_samples: [{ value: 2 }] }
