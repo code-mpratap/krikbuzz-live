@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { log } from '../log.ts';
 import { rows, run } from '../db.ts';
 
 interface Provider { name: string; url: string; key: string; fast: string; smart: string; blockedUntil: Record<string, number> }
@@ -51,7 +52,7 @@ export async function askJson(opts: { system: string; user: string; tier: 'fast'
       return JSON.parse(body.choices[0].message.content);
     } catch (err) {
       last = err as Error;
-      console.warn(`llm ${p.name}/${model}: ${last.message}`);
+      log.warn('llm', `${p.name}/${model}: ${last.message}`);
     }
   }
   throw last;

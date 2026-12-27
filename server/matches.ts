@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { log } from './log.ts';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { battingIndex, nextOverSlot, oversText, runRate } from '../shared/cricket.ts';
 import { initialState, step, type Step } from '../shared/engine.ts';
@@ -128,7 +129,7 @@ export function broadcastBall(ball: Ball, view: MatchView, overDone: Step['overD
   }
 }
 export const publishLeaderboard = (matchId: string) =>
-  void leaderboard(matchId).then((lb) => publish(matchId, { type: 'leaderboard', leaderboard: lb })).catch((e) => console.error('leaderboard:', e.message));
+  void leaderboard(matchId).then((lb) => publish(matchId, { type: 'leaderboard', leaderboard: lb })).catch((e) => log.error('leaderboard', e));
 
 const loops = new Map<string, NodeJS.Timeout | null>();
 export let hooks: Hooks = { onBall: () => {}, onCorrection: () => {}, onInningsEnd: () => {} };
@@ -141,7 +142,7 @@ export function runMatch(matchId: string) {
     try {
       wait = await tick(matchId);
     } catch (e) {
-      console.error(`tick ${matchId}:`, (e as Error).message);
+      log.error('tick', e, { matchId });
       wait = 500;
     }
     if (!loops.has(matchId)) return;

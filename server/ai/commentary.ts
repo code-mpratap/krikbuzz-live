@@ -4,6 +4,7 @@ import { HINDI } from '../../shared/hindi.ts';
 import type { Ball } from '../../shared/types.ts';
 import { publish } from '../bus.ts';
 import { rows, run } from '../db.ts';
+import { log } from '../log.ts';
 import { askJson, llmReady, withinBudget } from './llm.ts';
 
 /**
@@ -68,7 +69,7 @@ export function commentOn(b: Ball) {
   const text = b.commentary ?? made.text;
   const textHi = b.commentaryHi ?? commentaryFor(b, 'hi').text;
   publish(b.matchId, { type: 'commentary', seq: b.seq, text, textHi, source: b.commentary ? 'feed' : made.source });
-  run('UPDATE balls SET commentary = ?, commentary_hi = ? WHERE match_id = ? AND seq = ?', [text, textHi, b.matchId, b.seq]).catch((e) => console.error('commentary:', e.message));
+  run('UPDATE balls SET commentary = ?, commentary_hi = ? WHERE match_id = ? AND seq = ?', [text, textHi, b.matchId, b.seq]).catch((e) => log.error('commentary', e));
 }
 
 const SYSTEM = `You write one-line live commentary for a cricket app, in lively simple English with an occasional common Hinglish word.
@@ -93,12 +94,12 @@ async function load() {
 /** Fills missing situations a few at a time, slowly enough for a 10 requests/minute limit. */
 export async function buildLibrary() {
   await load();
-  if (!llmReady()) return console.warn('commentary: no LLM key set, using plain template lines');
+  if (!llmReady()) return log.warn('commentary', 'no LLM key set, using plain template lines');
   let last: string[] = [];
   for (let attempt = 0; attempt < 40; attempt++) {
     const missing = allKeys.filter((k) => (library.get(k)?.length ?? 0) < 3);
-    if (!missing.length) return console.log(`commentary: AI library ready (${allKeys.length} situations)`);
-    if (!withinBudget('commentary', 25)) return console.warn('commentary: daily AI allowance used, the rest stays on templates');
+    if (!missing.length) return log.info('commentary', `AI library ready (${allKeys.length} situations)`);
+    if (!withinBudget('commentary', 25)) return log.warn('commentary', 'daily AI allowance used, the rest stays on templates');
     // Whatever failed last time goes to the back, so one stubborn situation cannot hold up the others.
     const batch = [...missing.filter((k) => !last.includes(k)), ...missing.filter((k) => last.includes(k))].slice(0, 5);
     last = batch;

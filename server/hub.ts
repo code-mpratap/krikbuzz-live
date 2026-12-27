@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { log } from './log.ts';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ball, MatchView } from '../shared/types.ts';
 import { subscribe } from './bus.ts';
@@ -55,7 +56,7 @@ async function replay(f: Fan) {
     f.replaying = false;
     send(f, JSON.stringify({ type: 'snapshot', match: toView(await getMatchRow(f.matchId)) }));
   } catch (e) {
-    console.error('replay:', (e as Error).message);
+    log.error('replay', e);
     f.ws.close(1011, 'replay failed');
   }
 }

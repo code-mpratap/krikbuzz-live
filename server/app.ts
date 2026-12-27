@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -10,6 +11,7 @@ import { login, requireAdmin, requireAuth, signup } from './auth.ts';
 import { postChat, recentChat } from './chat.ts';
 import { config } from './config.ts';
 import { HttpError } from './errors.ts';
+import { log } from './log.ts';
 import { receive } from './feed.ts';
 import { ballsSince, createMatch, getMatchRow, listMatches, pause, simulate, toView } from './matches.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
@@ -70,13 +72,23 @@ const Subscription = z.object({ endpoint: z.string().max(1000), keys: z.object({
 const Endpoint = z.object({ endpoint: z.string().max(1000) });
 const Since = z.coerce.number().int().min(0).max(4_000_000_000).default(0);
 
+const SLOW_MS = 1000;
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
+    // One id ties a failed request on a fan's screen to its log line.
+    const requestId = randomUUID();
+    const started = Date.now();
+    res.locals.requestId = requestId;
+    res.on('finish', () => {
+      const ms = Date.now() - started;
+      if (ms > SLOW_MS) log.warn('slow request', `${req.method} ${req.baseUrl}${req.path} took ${ms} ms`, { requestId, status: res.statusCode, ms });
+    });
     res.set({
-      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+      'X-Request-Id': requestId, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "default-src 'self'; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'",
     });
     next();
@@ -165,15 +177,16 @@ export function createApp() {
     app.get('/{*path}', (_req, res) => { res.sendFile(path.join(web, 'index.html')); });
   }
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof HttpError) {
       if (err.extra.retryAfter) res.set('Retry-After', String(err.extra.retryAfter));
       res.status(err.status).json({ error: err.message, code: err.code, ...err.extra });
     } else if (err?.status >= 400 && err.status < 500) {
       res.status(err.status).json({ error: 'The request could not be read.', code: 'BAD_REQUEST' });
     } else {
-      console.error(err);
-      res.status(500).json({ error: 'Something went wrong on our side. Try again.', code: 'INTERNAL' });
+      const { requestId } = res.locals;
+      log.error('request', err, { requestId, request: `${req.method} ${req.path}` });
+      res.status(500).json({ error: 'Something went wrong on our side. Try again.', code: 'INTERNAL', requestId });
     }
   });
   return app;

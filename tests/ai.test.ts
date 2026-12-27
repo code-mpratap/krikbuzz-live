@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerFrom, findPlayer, keywordPlan } from '../server/ai/ask.ts';
 import { commentaryFor, validLine } from '../server/ai/commentary.ts';
+import { withoutPersonalData } from '../server/log.ts';
 import { fill, plainLine, withPlace, ZONES_HI } from '../shared/commentary.ts';
 import { HINDI } from '../shared/hindi.ts';
 import { SHOT_ZONES, SHOTS, ZONES } from '../shared/engine.ts';
@@ -38,6 +39,13 @@ describe('ask the match', () => {
   it('matches players by either name, never by part of a word', () => {
     expect(findPlayer('how is Kelkar doing', players)).toBe('Arnav Kelkar');
     expect(findPlayer('who won the match', players)).toBeNull();
+  });
+});
+
+describe('logs', () => {
+  it('leave out email addresses and tokens', () => {
+    expect(withoutPersonalData("Duplicate entry 'fan.one@example.com' for key 'email'")).toBe("Duplicate entry '[email]' for key 'email'");
+    expect(withoutPersonalData('sent Bearer abc.def-1')).toBe('sent Bearer [hidden]');
   });
 });
 

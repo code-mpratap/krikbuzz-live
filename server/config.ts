@@ -13,6 +13,7 @@ export const config = {
   adminEmail: env.ADMIN_EMAIL?.trim().toLowerCase() || null,
   adminPassword: env.ADMIN_PASSWORD || null,
   feedToken: env.FEED_TOKEN || null,
+  lokiUrl: env.LOKI_URL?.replace(/\/$/, '') || null,
   metricsToken: env.METRICS_TOKEN || null,
   ballIntervalMs: Math.max(200, Number(env.BALL_INTERVAL_MS ?? 2500)),
   ballRetentionHours: Number(env.BALL_RETENTION_HOURS ?? 6),

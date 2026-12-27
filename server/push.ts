@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { log } from './log.ts';
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from 'web-push';
 import type { Ball } from '../shared/types.ts';
 import { rows, run } from './db.ts';
@@ -52,7 +53,7 @@ export async function notifyWicket(b: Ball) {
       sendNotification(s.subscription, payload, { TTL: 120, urgency: 'high', timeout: 10_000 }).catch(async (e: { statusCode?: number; message: string }) => {
         // The browser has dropped this subscription.
         if (e.statusCode === 404 || e.statusCode === 410) await run('DELETE FROM push_subscriptions WHERE endpoint_hash = ?', [s.endpoint_hash]);
-        else console.warn('push:', e.statusCode ?? e.message);
+        else log.warn('push', String(e.statusCode ?? e.message));
       })));
   }
 }
