@@ -4,7 +4,9 @@ A real-time cricket match centre: live scoreboard, ball-by-ball AI commentary, o
 
 Three simulated matches, including `demo`, are always on, with a new ball every 2.5 seconds. Teams and players are fictional.
 
-**Live link:** _to be added after deployment_
+**Live link:** https://krikbuzz-live-production-5623a74a.up.railway.app
+
+**Test login (fan):** `fan@krikbuzz.example` / `fan-demo-2026`
 
 ## Features
 
@@ -18,6 +20,19 @@ Three simulated matches, including `demo`, are always on, with a new ball every 
 - **AI:** English commentary, "Ask the match" and innings summaries. Statistics always come from the database, never from the model.
 - **Real matches:** an admin can score a match ball by ball, or a data feed can send it, with corrections after a review. `npm run feed` plays a real past match by itself.
 - **Extras:** push notifications for wickets, an installable PWA with an offline scorecard, and voice questions (in browsers with speech recognition).
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Live scoreboard, ball-by-ball feed, replay after a reconnect | Done, tested on the live link with 50 fans |
+| Predictions, points and leaderboard | Done, tested on the live link |
+| Chat with rate limit and moderation | Done, tested on the live link |
+| "Ask the match", commentary in English and Hindi | Done, tested on the live link |
+| Fan and admin roles | Done, tested on the live link: a fan gets 403 on admin routes |
+| Creating, starting and pausing matches, real match scoring | Done, tested locally and in CI |
+| Wicket notifications, installable app with offline scorecard, voice questions | Done, not yet tested on the live link |
+| Several servers behind a load balancer | Done, tested in CI. The live link runs one server |
 
 ## Run it
 
