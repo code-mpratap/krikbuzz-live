@@ -68,7 +68,7 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
       server = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
         stdio: ['ignore', 'inherit', 'inherit'],
         env: {
-          ...process.env, NODE_ENV: 'test', PORT: String(PORT), DATABASE_URL: dbUrl, BALL_INTERVAL_MS: '250', JWT_SECRET: 'test', METRICS_TOKEN: 'metrics-test',
+          ...process.env, NODE_ENV: 'test', PORT: String(PORT), DATABASE_URL: dbUrl, BALL_INTERVAL_MS: '250', JWT_SECRET: 'test', METRICS_TOKEN: 'metrics-test', FEED_TOKEN: 'feed-test',
           ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'admin-password', REDIS_URL: '', GROQ_API_KEY: '', GEMINI_API_KEY: '',
           LLM_BASE_URL: `http://127.0.0.1:${LLM_PORT}`, LLM_API_KEY: 'x', LLM_MODEL: 'mock',
         },
@@ -291,4 +291,121 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
     }
     l.ws.close();
   }, 25_000);
+
+  describe.skipIf(!!remote)('a real match', () => {
+    const A = Array.from({ length: 11 }, (_, i) => `Asha ${'ABCDEFGHIJK'[i]}`);
+    const B = Array.from({ length: 11 }, (_, i) => `Bela ${'ABCDEFGHIJK'[i]}`);
+    let id: string, path: string, n = 0;
+    const send = (body: Record<string, unknown>, token = 'feed-test') => api('POST', path, { type: 'ball', id: `e${++n}`, batter: A[0], nonStriker: A[1], bowler: B[10], ...body }, token);
+    const open = async (oversLimit = 3) => {
+      const admin = (await api('POST', '/api/auth/login', { email: 'admin@example.com', password: 'admin-password' })).body.token;
+      const teams = [{ name: 'Asha Team', short: 'ASH', players: A }, { name: 'Bela Team', short: 'BEL', players: B }];
+      id = (await api('POST', '/api/matches', { teams, venue: 'Test Ground', oversLimit, start: true, feed: true }, admin)).body.match.id;
+      path = `/api/matches/${id}/feed`;
+      return admin;
+    };
+    const view = async () => (await api('GET', `/api/matches/${id}`)).body.match;
+    const stored = async () => (await api('GET', `/api/matches/${id}/balls?since=0`)).body.balls;
+
+    it('moves only when a ball is reported, and counts each one once', async () => {
+      const admin = await open();
+      const c = listen(undefined, id);
+      await wait(900); // Three simulator balls' worth of time.
+      expect(await stored()).toHaveLength(0);
+      expect((await send({}, fan)).status).toBe(403);
+      expect((await send({}, 'wrong')).status).toBe(401);
+      expect((await api('POST', '/api/matches/demo/feed', { type: 'heartbeat' }, 'feed-test')).status).toBe(409);
+
+      const four = { type: 'ball', id: 'same-ball', batter: A[0], nonStriker: A[1], bowler: B[10], batRuns: 4, innings: 1, over: 1, ball: 1 };
+      const both = await Promise.all([api('POST', path, four, 'feed-test'), api('POST', path, four, admin)]);
+      expect(both.map((r) => r.body.duplicate).sort()).toEqual([false, true]);
+      await c.until(() => c.seqs().length === 1);
+      expect((await view()).score).toMatchObject({ runs: 4, overs: '0.1' });
+      const late = await send({ innings: 1, over: 1, ball: 4 });
+      expect(late.status).toBe(409);
+      expect(late.body.expected).toEqual({ innings: 1, over: 1, ball: 2 });
+      await api('POST', path, { type: 'heartbeat' }, 'feed-test');
+      await c.until(() => c.msgs.some((m) => m.type === 'feed'));
+      c.ws.close();
+    });
+
+    it('refuses balls that cannot happen', async () => {
+      await open();
+      const bad = [
+        { batter: B[0] }, { nonStriker: A[0] }, { bowler: A[3] }, { extras: 2 }, { extraType: 'wide', extras: 0 }, { extraType: 'bye', extras: 1, batRuns: 2 },
+        { wicket: { kind: 'caught', playerOut: A[0] } }, { wicket: { kind: 'bowled', playerOut: A[1] } }, { wicket: { kind: 'bowled', playerOut: A[0] }, extraType: 'noball', extras: 1 },
+        { nextBatter: A[2] }, { shot: 'cover drive', batRuns: 6 },
+      ];
+      for (const b of bad) expect((await send(b)).status, JSON.stringify(b)).toBe(422);
+      expect(await stored()).toHaveLength(0);
+      expect((await send({ wicket: { kind: 'run out', playerOut: A[1], fielder: B[2] }, batRuns: 1, nextBatter: A[5] })).status).toBe(200);
+      expect(await view()).toMatchObject({ score: { runs: 1, wickets: 1 }, striker: A[0], nonStriker: A[5] });
+      expect((await send({ nonStriker: A[1] })).status).toBe(422);
+      await wait(200);
+      expect((await stored())[0].commentary).toContain(`${A[1]} short of the crease`);
+      expect((await send({ nonStriker: A[5], extraType: 'wide', extras: 5, text: 'Down leg and away to the rope.' })).status).toBe(200);
+      expect((await stored())[1]).toMatchObject({ commentary: 'Down leg and away to the rope.', runs: 5, legal: false });
+    });
+
+    it('closes predictions before the over, and a review rewrites score and points', async () => {
+      await open();
+      const guess = (over: number, bucket = '0-5', innings = 1) => api('POST', `/api/matches/${id}/predictions`, { innings, over, bucket }, fan);
+      expect((await view()).nextOver).toMatchObject({ innings: 1, over: 2 });
+      expect((await guess(1)).status).toBe(409);
+      expect((await guess(2)).status).toBe(201);
+      for (let i = 0; i < 6; i++) await send({});
+      // Over 1 has ended and over 2 has not begun: too late for over 2.
+      expect((await view()).nextOver).toMatchObject({ innings: 1, over: 3 });
+      const c = listen(undefined, id);
+      await c.until(() => c.msgs.length > 0);
+      for (let i = 0; i < 5; i++) await send({ bowler: B[9] });
+      await send({ bowler: B[9], id: 'reviewed', wicket: { kind: 'lbw', playerOut: A[0] } });
+      const points = async () => (await api('GET', `/api/matches/${id}/predictions/me`, undefined, fan)).body.predictions.find((p: any) => p.over === 2);
+      expect(await points()).toMatchObject({ points: 10, actualRuns: 0 });
+      expect((await view()).score).toMatchObject({ runs: 0, wickets: 1 });
+
+      // Not out: it was a six.
+      const fix = { type: 'correction', id: 'review-1', replaces: 'reviewed', batter: A[0], nonStriker: A[1], bowler: B[9], batRuns: 6 };
+      expect((await api('POST', path, fix, 'feed-test')).body).toMatchObject({ duplicate: false, seq: 12 });
+      expect((await api('POST', path, fix, 'feed-test')).body.duplicate).toBe(true);
+      expect(await view()).toMatchObject({ score: { runs: 6, wickets: 0, overs: '2.0' }, revision: 1 });
+      expect(await points()).toMatchObject({ points: 3, actualRuns: 6 });
+      await c.until(() => c.msgs.some((m) => m.type === 'correction'));
+      expect(c.msgs.find((m) => m.type === 'correction').balls[0]).toMatchObject({ seq: 12, batRuns: 6, wicket: null });
+      c.ws.close();
+      // A fan who was away gets the corrected ball, not the old one.
+      const back = listen(10, id);
+      await back.until(() => back.seqs().length === 2);
+      expect(back.seqs()).toEqual([11, 12]);
+      expect(back.msgs.find((m) => m.seq === 12)).toMatchObject({ batRuns: 6, wicket: null });
+      back.ws.close();
+    });
+
+    it('a correction can add a ball to the over, but cannot break later balls', async () => {
+      await open();
+      for (let i = 0; i < 7; i++) await send({ id: `x${i}` });
+      expect((await view()).score.overs).toBe('1.1');
+      const wide = await api('POST', path, { type: 'correction', id: 'w', replaces: 'x2', batter: A[0], nonStriker: A[1], bowler: B[10], extraType: 'wide', extras: 1 }, 'feed-test');
+      expect(wide.status).toBe(200);
+      expect((await view()).score).toMatchObject({ runs: 1, overs: '1.0' });
+      expect((await stored()).map((b: any) => `${b.over}.${b.ballInOver}`)).toEqual(['1.1', '1.2', '1.3', '1.3', '1.4', '1.5', '1.6']);
+      const out = await api('POST', path, { type: 'correction', id: 'o', seq: 1, batter: A[0], nonStriker: A[1], bowler: B[10], wicket: { kind: 'bowled', playerOut: A[0] } }, 'feed-test');
+      expect(out.status).toBe(409);
+      expect((await view()).score).toMatchObject({ runs: 1, wickets: 0 });
+    });
+
+    it('plays through both innings, and the last ball can be reviewed', async () => {
+      const admin = await open(1);
+      for (let i = 0; i < 6; i++) await send({ batRuns: 1 });
+      expect(await view()).toMatchObject({ status: 'innings_break', target: 7 });
+      for (let i = 0; i < 6; i++) await send({ batter: B[0], nonStriker: B[1], bowler: A[10], batRuns: i === 5 ? 2 : 1 });
+      expect(await view()).toMatchObject({ status: 'completed', result: 'Bela Team won by 10 wickets', running: false });
+      expect((await send({ batter: B[0], nonStriker: B[1], bowler: A[10] })).body.code).toBe('MATCH_OVER');
+      await api('POST', path, { type: 'correction', id: 'final', seq: 12, batter: B[0], nonStriker: B[1], bowler: A[10], batRuns: 1 }, 'feed-test');
+      expect(await view()).toMatchObject({ status: 'completed', result: 'Match tied' });
+      expect((await api('POST', `/api/matches/${id}/simulate`, undefined, admin)).status).toBe(409);
+      await wait(300);
+      expect((await stored())).toHaveLength(12);
+    });
+  });
 });
