@@ -40,7 +40,7 @@ const NewMatch = z.object({
   })).length(2, 'A match needs two teams.')
     .refine((t) => unique(t.map((x) => x.name)) && unique(t.map((x) => x.short)), 'The two teams need different names and short names.')
     .refine((t) => unique(t.flatMap((x) => x.players)), 'A player can only be picked once.'),
-  venue: z.string().trim().min(2, 'Enter a venue.').max(80),
+  venue: z.string().trim().min(2, 'Enter a venue.').max(120),
   oversLimit: z.number().int().min(1).max(20).default(20),
   start: z.boolean().default(false),
   /** true: balls come from a scorer or a data feed instead of the simulator. */
@@ -97,8 +97,16 @@ export function createApp() {
   });
   api.get('/auth/me', requireAuth, (req, res) => { res.json({ user: req.user }); });
 
+  // A data company sends the feed token. A person scoring by hand is a logged-in admin.
+  const feedAuth = async (req: Request, res: Response, next: NextFunction) => {
+    if (config.feedToken && sameSecret(req, config.feedToken)) return next();
+    await requireAuth(req, res, () => {});
+    requireAdmin(req, res, next);
+  };
+
   api.get('/matches', async (_req, res) => { res.json({ matches: await listMatches() }); });
-  api.post('/matches', requireAuth, requireAdmin, async (req, res) => { res.status(201).json({ match: await createMatch(parse(NewMatch, req.body)) }); });
+  // The feed token can open a match too, but only one that it will report itself.
+  api.post('/matches', (req, res, next) => (req.body?.feed === true ? feedAuth(req, res, next) : requireAuth(req, res, () => requireAdmin(req, res, next))), async (req, res) => { res.status(201).json({ match: await createMatch(parse(NewMatch, req.body)) }); });
   api.get('/matches/:id', async (req, res) => {
     res.json({ match: toView(await getMatchRow(id(req))), summaries: await latestSummaries(id(req)) });
   });
@@ -133,12 +141,6 @@ export function createApp() {
     if (await rateLimit(`ask:${req.user!.id}`, 15, 60_000)) throw new HttpError(429, 'RATE_LIMITED', 'That is a lot of questions. Try again in a minute.');
     res.json(await askMatch(id(req), b.question));
   });
-  // A data company sends the feed token. A person scoring by hand is a logged-in admin.
-  const feedAuth = async (req: Request, res: Response, next: NextFunction) => {
-    if (config.feedToken && sameSecret(req, config.feedToken)) return next();
-    await requireAuth(req, res, () => {});
-    requireAdmin(req, res, next);
-  };
   api.post('/matches/:id/feed', feedAuth, async (req, res) => { res.json(await receive(id(req), parse(Feed, req.body))); });
 
   api.get('/push/key', (_req, res) => { res.json({ key: pushKey() }); });
