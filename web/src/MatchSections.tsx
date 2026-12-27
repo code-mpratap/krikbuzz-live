@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { buildScorecard, oversText, runRate, type BowlingLine, type InningsCard } from '../../shared/cricket.ts';
 import type { Lang } from '../../shared/commentary.ts';
 import type { Ball, MatchView } from '../../shared/types.ts';
 import { kitOf, shortOf } from './teams.ts';
-import { heading, panel, state, stateTitle } from './ui.ts';
+import { band, frame, heading, panel, state, stateTitle } from './ui.ts';
 
 const TABLE = 'mb-[.6rem] w-full tabular-nums [&_abbr]:no-underline [&_td]:border-b [&_td]:border-line [&_td]:px-[.3rem] [&_td]:py-[.45rem] [&_td]:text-right'
   + ' [&_th]:border-b [&_th]:border-line [&_th]:px-[.3rem] [&_th]:py-[.45rem] [&_th]:text-right [&_th:first-child]:text-left'
@@ -122,7 +122,7 @@ export function LiveTables({ m, balls, narrow = false }: { m: MatchView; balls: 
     ['Extras', String(card.extras)],
   ];
   return (
-    <section className="mb-3 bg-paper wide:overflow-hidden wide:rounded-[20px]" aria-label="In the middle">
+    <section className={`${frame} mb-3 bg-paper wide:overflow-hidden wide:rounded-[20px]`} aria-label="In the middle">
       <div className={`grid ${narrow ? '' : 'wide:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'}`}>
         <div className="px-4 pt-2">
           <table className={TABLE}>
@@ -174,8 +174,8 @@ export function Scorecard({ m, balls }: { m: MatchView; balls: Ball[] }) {
         const words = { wide: 'wide', noball: 'no-ball', bye: 'bye', legbye: 'leg bye' };
         const falls = inn.filter((b) => b.wicket);
         return (
-          <article className={`${panel} mb-3`} key={c.innings}>
-            <h2 className={`${heading} mb-[.4rem] flex justify-between gap-4 border-b-5`} style={{ borderColor: kitOf(m, c.team).color }}>{c.team} <span>{c.runs}/{c.wickets} ({oversText(c.legal)})</span></h2>
+          <article className={`${panel} ${frame} mb-3`} key={c.innings}>
+            <h2 className={`${heading} ${band} mb-[.4rem] flex justify-between gap-4 max-wide:block wide:border-b-5`} style={{ '--team': kitOf(m, c.team).color, '--on-team': kitOf(m, c.team).on, borderColor: kitOf(m, c.team).color } as CSSProperties}>{c.team} <span className="max-wide:block max-wide:text-[2.4rem]/none">{c.runs}/{c.wickets} ({oversText(c.legal)})</span></h2>
             <table className={TABLE}>
               <BatHead />
               <tbody>{c.batting.map((b) => <tr key={b.name}><th scope="row">{b.name}<small className="block font-normal text-muted">{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls)}</td></tr>)}</tbody>
@@ -196,7 +196,7 @@ export function Overs({ m, balls }: { m: MatchView; balls: Ball[] }) {
   if (!overs.length) return <Nothing title="No overs yet" />;
   return (
     <section aria-label="Overs">
-      <ol className="overflow-hidden bg-paper wide:rounded-[20px]">
+      <ol className={`${frame} overflow-hidden bg-paper wide:rounded-[20px]`}>
         {overs.map((o) => {
           const end = o.at(-1)!;
           return (
@@ -217,12 +217,12 @@ export function Overs({ m, balls }: { m: MatchView; balls: Ball[] }) {
 export function Squads({ m, balls }: { m: MatchView; balls: Ball[] }) {
   const cards = useMemo(() => buildScorecard(balls), [balls]);
   return (
-    <section className="grid grid-cols-2 gap-px bg-line wide:gap-4 wide:bg-transparent" aria-label="Squads">
+    <section className={`${frame} grid grid-cols-2 gap-px bg-line wide:gap-4 wide:bg-transparent`} aria-label="Squads">
       {m.teams.map((t) => {
         const bat = cards.find((c) => c.team === t.name), bowl = cards.find((c) => c.team !== t.name);
         return (
           <article key={t.name} className={panel}>
-            <h2 className="mb-2 border-b-5 font-display text-[1.25rem]/[1.2] font-extrabold" style={{ borderColor: kitOf(m, t.name).color }}>{t.name}</h2>
+            <h2 className={`${band} mb-2 font-display text-[1.25rem]/[1.2] font-extrabold wide:border-b-5`} style={{ '--team': kitOf(m, t.name).color, '--on-team': kitOf(m, t.name).on, borderColor: kitOf(m, t.name).color } as CSSProperties}>{t.name}</h2>
             <ol>{t.players.map((p) => {
               const b = bat?.batting.find((x) => x.name === p), w = bowl?.bowling.find((x) => x.name === p);
               return <li key={p} className="border-b border-line py-[.45rem] last:border-0"><b className="font-semibold">{p}</b><small className="block text-muted">{[b && `${b.runs} (${b.balls})`, w && `${w.wickets}/${w.runs}`].filter(Boolean).join(', ') || 'Playing XI'}</small></li>;
@@ -246,7 +246,7 @@ export function RunRace({ m, cards }: { m: MatchView; cards: InningsCard[] }) {
   });
   const clash = lines.length === 2 && Math.abs(lines[0].end[1] - lines[1].end[1]) < 16 && Math.abs(lines[0].end[0] - lines[1].end[0]) < 60;
   return (
-    <article className={`${panel} mb-3`}>
+    <article className={`${panel} ${frame} mb-3`}>
       <h2 className={`${heading} mb-[.4rem]`}>Run race</h2>
       <svg className="block w-full max-w-[640px]" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={cards.map((c) => `${c.team} ${c.runs} after ${oversText(c.legal)} overs`).join('. ')}>
         {[0, 5, 10, 15, 20].filter((o) => o <= m.oversLimit).map((o) => { const x = 26 + (o / m.oversLimit) * (W - 80); return <g key={o}><path d={`M${x} 6V${H - 18}`} stroke="#dfe3ee" /><text className="fill-muted font-sans text-[10px] font-semibold" x={x} y={H - 4} textAnchor="middle">{o}</text></g>; })}
@@ -270,7 +270,7 @@ export function RunRace({ m, cards }: { m: MatchView; cards: InningsCard[] }) {
 function OverBars({ m, card }: { m: MatchView; card: InningsCard }) {
   const W = 340, H = 120, top = Math.max(12, ...card.overs.map((o) => o.runs)), step = (W - 30) / m.oversLimit;
   return (
-    <article className={`${panel} mb-3`}>
+    <article className={`${panel} ${frame} mb-3`}>
       <h2 className={`${heading} mb-[.4rem]`}>{card.team}, runs in each over</h2>
       <svg className="block w-full max-w-[640px]" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={card.overs.map((o) => `Over ${o.over}: ${o.runs}${o.wickets ? `, ${o.wickets} out` : ''}`).join('. ')}>
         {card.overs.map((o) => {

@@ -12,8 +12,8 @@ import { FullButton, FullGround } from './FullGround.tsx';
 import { MiniGround } from './MiniGround.tsx';
 import { Chip, describe, Graphs, LastBalls, LiveTables, OverBand, Overs, Scorecard, Squads, TvBar } from './MatchSections.tsx';
 import { Player as BestPlayer, roundsOf, useResults } from './Result.tsx';
-import { kitOf } from './teams.ts';
-import { errorText, heading, panel, primary, quiet, state, stateTitle } from './ui.ts';
+import { kitOf, shortOf } from './teams.ts';
+import { errorText, frame, heading, panel, primary, quiet, state, stateTitle } from './ui.ts';
 import { WicketAlerts } from './WicketAlerts.tsx';
 import { useMatch, type Connection, type MatchData } from './useMatch.ts';
 
@@ -92,12 +92,12 @@ export function MatchPage({ id, session, needLogin, onStarted }: { id: string; s
         <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(330px,1fr)] items-start gap-6 px-gutter py-5">
           {/* When content above changes, the browser keeps one thing still on the screen. It must be the right side, not this growing list. */}
           <div className="[overflow-anchor:none]">{main}</div>
-          <div className="grid gap-4">{side.Predict}{side.Ask}{side.Chat}</div>
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">{side.Predict}{side.Ask}{side.Chat}</div>
           <div className="col-span-2 text-center"><BackToTop /></div>
         </div>
       ) : (
         <>
-          {tab === 'Match' && view === 'Live' && lastChat && <button className="block w-full truncate bg-tint px-4 py-[.65rem] text-left" onClick={() => setTab('Chat')}><b>{lastChat.name}</b> {lastChat.text}</button>}
+          {tab === 'Match' && view === 'Live' && lastChat && <button className="mx-2 mt-3 block w-[calc(100%-1rem)] truncate rounded-[16px] bg-tint px-4 py-[.65rem] text-left" onClick={() => setTab('Chat')}><b>{lastChat.name}</b> {lastChat.text}</button>}
           {tab === 'Match' ? main : side[tab]}
           {tab === 'Match' && <div className="px-4 pt-4"><BackToTop /></div>}
           {tabs}
@@ -214,7 +214,7 @@ function Scoreboard({ m, balls, connection, heardAt, watching, compact, wide, ca
 /** The simulated matches start again at once, so this keeps the last result in view. */
 function LastResult({ result, now }: { result: MatchResult; now: boolean }) {
   return (
-    <section className={`${panel} mb-3 max-wide:mt-3`} aria-label={now ? 'Result' : 'Last match'}>
+    <section className={`${panel} ${frame} mb-3`} aria-label={now ? 'Result' : 'Last match'}>
       <h2 className={heading}>{now ? result.result : `Last match: ${result.result}`}</h2>
       <div className="mt-2 flex flex-wrap gap-x-8 gap-y-2">
         {result.innings.map((i) => <p key={i.team}><small className="block text-muted">{i.team}</small><b>{i.runs}/{i.wickets}</b> ({i.overs})</p>)}
@@ -250,11 +250,17 @@ function Feed({ data, story, lang, speak, session, onStarted }: { data: MatchDat
     <section aria-label="Ball by ball">
       {admin}
       {summaries.map((s) => (
-        <article className="bg-night p-4 text-white wide:mb-3 wide:rounded-[20px]" key={s.innings}>
+        <article className="bg-night p-4 text-white max-wide:mx-2 max-wide:mt-3 max-wide:rounded-[28px] wide:mb-3 wide:rounded-[20px]" key={s.innings}>
           <h2 className={`${heading} mb-[.4rem]`}>Innings {s.innings} summary</h2><p>{s.summary}</p><ul className="mt-2 list-disc pl-[1.2rem]">{s.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
         </article>
       ))}
-      <div className="flex flex-wrap justify-between gap-[.4rem] px-4 py-2">
+      {/* A phone gets one framed card with the score on top. On a wide screen this box is not there at all. */}
+      <div className={`${frame} bg-paper wide:contents`}>
+      <div className="sticky top-0 z-1 bg-team px-4 py-3 text-on-team transition-colors duration-800 wide:hidden">
+        <p className="font-semibold">{shortOf(m, m.battingTeam)}</p>
+        <p className="font-display text-[2.4rem]/none font-extrabold tabular-nums">{m.score.runs}/{m.score.wickets} <span className="font-sans text-[1rem] font-normal">{m.score.overs} overs</span></p>
+      </div>
+      <div className="flex flex-wrap justify-between gap-[.4rem] px-4 py-2 max-wide:border-b max-wide:border-line max-wide:px-3">
       <div className="flex gap-[.4rem]" role="group" aria-label="Commentary language">
         <button className={language} aria-pressed={lang === 'en'} onClick={() => speak('en')}>English</button>
         <button className={language} aria-pressed={lang === 'hi'} onClick={() => speak('hi')} lang="hi">हिंदी</button>
@@ -266,15 +272,16 @@ function Feed({ data, story, lang, speak, session, onStarted }: { data: MatchDat
         {shown.map((b) => (
           <li key={b.seq}>
             {!highlights && b.legal && b.ballInOver === 6 && <OverBand b={b} balls={data.balls} lang={lang} />}
-            <div className={`grid grid-cols-[2.5rem_44px_1fr] items-start gap-2 border-b border-line px-4 py-[.7rem] ${b.wicket ? 'bg-ball text-white' : b.batRuns === 6 ? 'bg-cream' : b.batRuns === 4 ? 'bg-[#e4f6ea]' : 'bg-paper'}`}>
-            <span className={`font-display text-[1.05rem]/[36px] font-bold tabular-nums ${b.wicket ? '' : 'text-muted'}`}>{b.over - 1}.{b.ballInOver}</span>
+            <div className={`grid grid-cols-[44px_1fr] items-start gap-x-3 max-wide:grid-rows-[auto_1fr] border-b border-line px-4 py-[.7rem] wide:grid-cols-[2.5rem_44px_1fr] wide:gap-2 ${b.wicket ? 'bg-ball text-white' : b.batRuns === 6 ? 'bg-paper wide:bg-cream' : b.batRuns === 4 ? 'bg-paper wide:bg-[#e4f6ea]' : 'bg-paper'}`}>
+            <span className={`tabular-nums max-wide:row-start-2 max-wide:text-center max-wide:text-[.82rem] wide:font-display wide:text-[1.05rem]/[36px] wide:font-bold ${b.wicket ? '' : 'text-muted'}`}>{b.over - 1}.{b.ballInOver}</span>
             <Chip b={b} onRed className="justify-self-center" />
-            <p lang={lang} className={`pt-[.35rem] wrap-anywhere ${b.wicket || b.batRuns === 6 || b.batRuns === 4 ? 'font-semibold' : ''}`}>{(lang === 'hi' ? b.commentaryHi : b.commentary) ?? plainLine(b, lang)}{story.has(b.seq) && <span className="mt-[.15rem] block font-bold">{story.get(b.seq)![lang]}</span>}</p>
+            <p lang={lang} className={`pt-[.35rem] wrap-anywhere max-wide:row-span-2 ${b.wicket ? 'font-semibold' : b.batRuns === 6 || b.batRuns === 4 ? 'wide:font-semibold' : ''}`}>{(lang === 'hi' ? b.commentaryHi : b.commentary) ?? plainLine(b, lang)}{story.has(b.seq) && <span className="mt-[.15rem] block font-bold">{story.get(b.seq)![lang]}</span>}</p>
             </div>
           </li>
         ))}
       </ol>
       {!all && balls.length > 36 && <button className={`${quiet()} m-4`} onClick={() => setAll(true)}>Show all {balls.length} balls</button>}
+      </div>
     </section>
   );
 }

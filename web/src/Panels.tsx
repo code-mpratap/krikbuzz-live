@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { BUCKETS, type Bucket, type OverSlot } from '../../shared/types.ts';
 import { api, type Session } from './api.ts';
-import { errorText, heading, panel, pill, primary, quiet } from './ui.ts';
+import { band, errorText, frame, heading, panel, pill, primary, quiet } from './ui.ts';
 import type { MatchData } from './useMatch.ts';
 
 interface Props { id: string; session: Session | null; needLogin: () => void }
 interface Prediction extends OverSlot { id: number; bucket: Bucket; points: number | null; actualRuns: number | null }
-const title = `${heading} mb-[.4rem]`;
+const title = `${heading} ${band} mb-[.4rem]`;
 const entry = 'mt-2 flex gap-2';
 const listRow = 'flex items-baseline gap-3 border-b border-line py-[.45rem]';
 const RANGE_COLOURS = ['bg-tint', 'bg-mint', 'bg-six'];
@@ -44,7 +44,7 @@ export function Predict({ data, id, session, needLogin }: Props & { data: MatchD
   };
 
   return (
-    <section className={panel} aria-labelledby="predict-h">
+    <section className={`${panel} ${frame}`} aria-labelledby="predict-h">
       <h2 id="predict-h" className={title}>Predict the next over</h2>
       {slot ? (
         <>
@@ -100,9 +100,9 @@ export function Chat({ data, id, session, needLogin }: Props & { data: MatchData
     setBusy(false);
   };
   return (
-    <section className={panel} aria-labelledby="chat-h">
+    <section className={`${panel} ${frame}`} aria-labelledby="chat-h">
       <h2 id="chat-h" className={title}>Fan chat</h2>
-      <div className="my-2 flex h-[max(170px,calc(100dvh-600px))] flex-col items-start gap-[.4rem] overflow-y-auto wide:h-[min(46vh,380px)]" ref={list} role="log" aria-label="Messages" tabIndex={0} onScroll={(e) => { const t = e.currentTarget; pinned.current = t.scrollHeight - t.scrollTop - t.clientHeight < 40; }}>
+      <div className="my-2 flex h-[max(170px,calc(100dvh-650px))] flex-col items-start gap-[.4rem] overflow-y-auto wide:h-[min(46vh,380px)]" ref={list} role="log" aria-label="Messages" tabIndex={0} onScroll={(e) => { const t = e.currentTarget; pinned.current = t.scrollHeight - t.scrollTop - t.clientHeight < 40; }}>
         {data.chat.length ? data.chat.map((c) => <p key={c.id} className={`max-w-[88%] px-[.8rem] py-[.3rem] wrap-anywhere ${c.userId === session?.user.id ? 'self-end rounded-[16px_4px_16px_16px] bg-team text-on-team' : 'rounded-[4px_16px_16px_16px] bg-mist'}`}><b className="block text-[.85rem]">{c.name}</b> {c.text}</p>) : <p className="text-muted">No messages yet. Say hello.</p>}
       </div>
       {error && <p className={errorText} role="alert">{error}</p>}
@@ -150,7 +150,7 @@ export function Ask({ id, session, needLogin }: Props) {
     rec.start();
   };
   return (
-    <section className={panel} aria-labelledby="ask-h">
+    <section className={`${panel} ${frame}`} aria-labelledby="ask-h">
       <h2 id="ask-h" className={title}>Ask the match</h2>
       <p className="text-muted">Answers come only from this match's recorded balls.</p>
       <form className={entry} onSubmit={(e) => { e.preventDefault(); void ask(q); }}>

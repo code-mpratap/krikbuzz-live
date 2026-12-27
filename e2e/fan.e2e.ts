@@ -286,3 +286,12 @@ test('the nearest fielder runs to the ball, and goes back', async ({ page }) => 
   await expect.poll(strayed, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(10);
   await expect.poll(strayed, { timeout: 30_000, intervals: [100] }).toBe(0);
 });
+
+test('the match page never scrolls sideways, at any width', async ({ page }) => {
+  await open(page);
+  for (const width of [360, 899, 900, 1000, 1199, 1200, 1536]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(feed(page).first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${width} wide` }).toBeLessThanOrEqual(0);
+  }
+});
