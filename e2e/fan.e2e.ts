@@ -175,3 +175,40 @@ test('two tabs of one browser can hold two different logins', async ({ page, con
   await other.reload();
   await expect(other.getByRole('heading', { name: `${second}'s dashboard` })).toBeVisible();
 });
+
+test('home lists matches with both sides, and opens a scorecard', async ({ page }) => {
+  await page.goto('/');
+  const list = page.getByRole('region', { name: 'Matches' });
+  const card = list.getByRole('listitem', { name: 'Jaipur Forts vs Lucknow Nawabs' });
+  await expect(card).toContainText('Jaipur Forts');
+  await expect(card).toContainText('Lucknow Nawabs');
+  await list.getByRole('button', { name: 'Upcoming' }).click();
+  await expect(list.getByRole('listitem', { name: 'Delhi Rhinos vs Kolkata Tides' })).toContainText('Not started yet');
+  await list.getByRole('button', { name: 'Recent' }).click();
+  await expect(card).toHaveCount(0);
+  await list.getByRole('button', { name: 'Live' }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await card.getByRole('link', { name: 'Scorecard' }).click();
+  await expect(page.getByRole('region', { name: 'Scorecard' })).toBeVisible();
+});
+
+test('highlights show only fours, sixes and wickets, next to the number watching', async ({ page }) => {
+  await open(page);
+  await expect(page.getByText(/^\d+ watching$/)).toBeVisible();
+  await expect.poll(() => feed(page).count(), { timeout: 40_000 }).toBeGreaterThan(8);
+  await page.getByRole('button', { name: 'Highlights' }).click();
+  for (const row of await feed(page).all()) await expect(row.locator('.sr-only')).toHaveText(/^(wicket|noball|4 runs|6 runs)/);
+  await page.getByRole('button', { name: 'Highlights' }).click();
+  await expect.poll(() => feed(page).count()).toBeGreaterThan(8);
+});
+
+test('every part of the match opens and fits the screen', async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole('region', { name: 'In the middle' })).toContainText('Partnership');
+  await expect.poll(() => page.getByText(/^End of over \d+/).count(), { timeout: 60_000 }).toBeGreaterThan(1);
+  for (const part of ['Scorecard', 'Overs', 'Graphs', 'Squads']) {
+    await page.getByRole('navigation', { name: 'Match', exact: true }).getByRole('button', { name: part }).click();
+    await expect(page.getByRole('region', { name: part })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), part).toBe(true);
+  }
+});

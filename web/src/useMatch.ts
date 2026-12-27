@@ -13,6 +13,8 @@ export interface MatchData {
   lastOver: (OverSlot & { runs: number }) | null;
   /** When the scorer or data feed of a real match was last heard from, by this device's clock. */
   heardAt: number;
+  /** Fans on this match right now, over all servers. */
+  watching: number | null;
 }
 type Action =
   | { type: 'load'; match: MatchView; balls: Ball[]; summaries: InningsSummary[] }
@@ -20,7 +22,7 @@ type Action =
   | { type: 'chat'; messages: ChatMessage[] }
   | { type: 'leaders'; leaders: LeaderRow[] };
 
-const empty: MatchData = { match: null, balls: [], chat: [], leaders: null, summaries: [], lastOver: null, heardAt: 0 };
+const empty: MatchData = { match: null, balls: [], chat: [], leaders: null, summaries: [], lastOver: null, heardAt: 0, watching: null };
 const heard = (match: MatchView | null | undefined, before: number) => (match?.feed ? Date.now() - match.feed.quietMs : before);
 const mergeChat = (a: ChatMessage[], b: ChatMessage[]) =>
   [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort((x, y) => x.id - y.id).slice(-100);
@@ -37,14 +39,14 @@ function reduce(s: MatchData, a: Action): MatchData {
   const m = a.msg;
   switch (m.type) {
     case 'ball': {
-      const { match, ...ball } = m as Ball & { match?: MatchView };
+      const { match, watching, ...ball } = m as Ball & { match?: MatchView; watching?: number };
       const last = s.balls.at(-1);
       if (last && ball.seq <= last.seq) return s;
       const sameRound = !last || last.round === ball.round;
-      return { ...s, match: match ?? s.match, balls: sameRound ? [...s.balls, ball] : [ball], heardAt: heard(match, s.heardAt) };
+      return { ...s, match: match ?? s.match, balls: sameRound ? [...s.balls, ball] : [ball], heardAt: heard(match, s.heardAt), watching: watching ?? s.watching };
     }
     case 'commentary': return { ...s, balls: s.balls.map((b) => (b.seq === m.seq ? { ...b, commentary: m.text, commentaryHi: m.textHi } : b)) };
-    case 'snapshot': return { ...s, match: m.match, heardAt: heard(m.match, s.heardAt) };
+    case 'snapshot': return { ...s, match: m.match, heardAt: heard(m.match, s.heardAt), watching: m.watching ?? s.watching };
     case 'feed': return { ...s, heardAt: Date.now() - m.quietMs };
     case 'correction': {
       const fixed = new Map((m.balls as Ball[]).map((b) => [b.seq, b]));
