@@ -1,0 +1,8 @@
+# The app on this computer.
+- targets: ['host.docker.internal:3000']
+  labels:
+    __scheme__: http
+# The live app: replace the address and remove the # signs.
+# - targets: ['your-app.up.railway.app']
+#   labels:
+#     __scheme__: https
