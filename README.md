@@ -55,6 +55,8 @@ The `Dockerfile` builds one service that serves the web app, API and WebSocket. 
 
 To run several servers behind a load balancer, see [scaling](docs/scaling.md#adding-servers-behind-a-load-balancer).
 
+For graphs, logs and alerts, see [monitoring](docs/monitoring.md#run-prometheus-grafana-and-alerts). What to do when an alert fires is in the [runbook](docs/runbook.md).
+
 ## API
 
 - `GET /api/health`, and `GET /metrics` for [monitoring](docs/monitoring.md) (needs `METRICS_TOKEN`)
