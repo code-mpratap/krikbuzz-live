@@ -1,0 +1,199 @@
+{
+ "meta": {
+  "data_version": "1.3.0"
+ },
+ "info": {
+  "teams": [
+   "Bela Team",
+   "Asha Team"
+  ],
+  "players": {
+   "Asha Team": [
+    "Asha A",
+    "Asha B",
+    "Asha C",
+    "Asha D",
+    "Asha E",
+    "Asha F",
+    "Asha G",
+    "Asha H",
+    "Asha I",
+    "Asha J",
+    "Asha K"
+   ],
+   "Bela Team": [
+    "Bela A",
+    "Bela B",
+    "Bela C",
+    "Bela D",
+    "Bela E",
+    "Bela F",
+    "Bela G",
+    "Bela H",
+    "Bela I",
+    "Bela J",
+    "Bela K"
+   ]
+  },
+  "overs": 1,
+  "dates": [
+   "2026-02-14"
+  ],
+  "venue": "Made-up Ground"
+ },
+ "innings": [
+  {
+   "team": "Asha Team",
+   "overs": [
+    {
+     "over": 0,
+     "deliveries": [
+      {
+       "batter": "Asha A",
+       "bowler": "Bela K",
+       "non_striker": "Asha B",
+       "runs": {
+        "batter": 1,
+        "extras": 0,
+        "total": 1
+       }
+      },
+      {
+       "batter": "Asha B",
+       "bowler": "Bela K",
+       "non_striker": "Asha A",
+       "runs": {
+        "batter": 0,
+        "extras": 2,
+        "total": 2
+       },
+       "extras": {
+        "wides": 2
+       }
+      },
+      {
+       "batter": "Asha B",
+       "bowler": "Bela K",
+       "non_striker": "Asha A",
+       "runs": {
+        "batter": 0,
+        "extras": 0,
+        "total": 0
+       },
+       "wickets": [
+        {
+         "kind": "caught and bowled",
+         "player_out": "Asha B"
+        }
+       ]
+      },
+      {
+       "batter": "Asha E",
+       "bowler": "Bela K",
+       "non_striker": "Asha A",
+       "runs": {
+        "batter": 4,
+        "extras": 0,
+        "total": 4
+       }
+      },
+      {
+       "batter": "Asha E",
+       "bowler": "Bela K",
+       "non_striker": "Asha A",
+       "runs": {
+        "batter": 0,
+        "extras": 1,
+        "total": 1
+       },
+       "extras": {
+        "legbyes": 1
+       }
+      },
+      {
+       "batter": "Asha A",
+       "bowler": "Bela K",
+       "non_striker": "Asha E",
+       "runs": {
+        "batter": 1,
+        "extras": 0,
+        "total": 1
+       },
+       "wickets": [
+        {
+         "kind": "run out",
+         "player_out": "Asha E",
+         "fielders": [
+          {
+           "name": "Bela C"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "batter": "Asha C",
+       "bowler": "Bela K",
+       "non_striker": "Asha A",
+       "runs": {
+        "batter": 0,
+        "extras": 0,
+        "total": 0
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": "Bela Team",
+   "target": {
+    "overs": 1,
+    "runs": 10
+   },
+   "overs": [
+    {
+     "over": 0,
+     "deliveries": [
+      {
+       "batter": "Bela A",
+       "bowler": "Asha K",
+       "non_striker": "Bela B",
+       "runs": {
+        "batter": 6,
+        "extras": 0,
+        "total": 6
+       }
+      },
+      {
+       "batter": "Bela A",
+       "bowler": "Asha K",
+       "non_striker": "Bela B",
+       "runs": {
+        "batter": 0,
+        "extras": 0,
+        "total": 0
+       },
+       "wickets": [
+        {
+         "kind": "bowled",
+         "player_out": "Bela A"
+        }
+       ]
+      },
+      {
+       "batter": "Bela C",
+       "bowler": "Asha K",
+       "non_striker": "Bela B",
+       "runs": {
+        "batter": 4,
+        "extras": 0,
+        "total": 4
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

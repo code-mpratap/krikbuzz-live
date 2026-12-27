@@ -4,10 +4,13 @@
  * To check a running deployment instead (creates two accounts there): TEST_BASE_URL=https://... npm test
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import mysql from 'mysql2/promise';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { deliver, type FeedBall } from '../feed/bridge.ts';
+import { fromCricsheet } from '../feed/cricsheet.ts';
 
 const remote = process.env.TEST_BASE_URL?.replace(/\/$/, '');
 const dbUrl = process.env.TEST_DATABASE_URL;
@@ -392,6 +395,24 @@ describe.skipIf(!remote && !dbUrl)('contract', () => {
       const out = await api('POST', path, { type: 'correction', id: 'o', seq: 1, batter: A[0], nonStriker: A[1], bowler: B[10], wicket: { kind: 'bowled', playerOut: A[0] } }, 'feed-test');
       expect(out.status).toBe(409);
       expect((await view()).score).toMatchObject({ runs: 1, wickets: 0 });
+    });
+
+    it('a recorded match plays itself, and can continue after a stop', async () => {
+      const file = JSON.parse(readFileSync('tests/fixtures/cricsheet.json', 'utf8'));
+      const source = fromCricsheet(file, 'fixture');
+      const to = { url: base, token: 'feed-test', everyMs: 0, log: () => {} };
+      const all = [...(source.balls as FeedBall[])];
+      id = await deliver({ ...source, balls: all.slice(0, 4) }, to);
+      expect(await view()).toMatchObject({ score: { runs: 7, wickets: 1 }, striker: A[4], nonStriker: A[0] });
+      expect(await deliver(source, { ...to, matchId: id })).toBe(id);
+      // The file's own totals: 9 for 2, then 10 for 1.
+      expect(await view()).toMatchObject({ status: 'completed', result: 'Bela Team won by 9 wickets', firstInnings: { runs: 9, wickets: 2 }, score: { runs: 10, wickets: 1 } });
+      expect((await stored())).toHaveLength(10);
+      expect((await view()).venue).toBe('Made-up Ground (replay of 14 Feb 2026, data: Cricsheet)');
+      // The token opens feed matches only.
+      expect((await api('POST', '/api/matches', { ...source.match, start: true }, 'feed-test')).status).toBe(401);
+      file.innings[0].overs[0].deliveries[0].extras = { penalty: 5 };
+      expect(() => fromCricsheet(file, 'x')).toThrow('penalty runs');
     });
 
     it('plays through both innings, and the last ball can be reviewed', async () => {
